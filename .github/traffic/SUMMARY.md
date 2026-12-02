@@ -1,7 +1,7 @@
 # Repository Traffic Dashboard
 
-**Last updated:** 2026-11-29T00:06:04Z
-**Days tracked:** 196 | **Download snapshots:** 963 (hourly)
+**Last updated:** 2026-12-02T00:30:09Z
+**Days tracked:** 197 | **Download snapshots:** 968 (hourly)
 
 ---
 
@@ -11,10 +11,10 @@
 
 | Metric | 14-Day Total | Unique |
 |--------|-------------|--------|
-| Page Views | 323 | 148 |
-| Git Clones | 377 | 139 |
+| Page Views | 303 | 134 |
+| Git Clones | 337 | 119 |
 
-> **Engagement:** 2.1 pages per visitor (14-day avg)
+> **Engagement:** 2.2 pages per visitor (14-day avg)
 
 ---
 
@@ -30,9 +30,9 @@
 
 ![Conversion](charts/conversion.png)
 
-> **14-day conversion:** 1398 of 148 visitors cloned or downloaded (**944.5%**)
+> **14-day conversion:** 1385 of 134 visitors cloned or downloaded (**1033.5%**)
 >
-> Unique cloners: 139 | Release downloads: 1259
+> Unique cloners: 119 | Release downloads: 1266
 
 ---
 
@@ -42,9 +42,9 @@
 
 | Channel | Count |
 |---------|-------|
-| Zip Downloads | 1259 |
-| Git Clones (14-day) | 377 |
-| **Total Acquisitions** | **1636** |
+| Zip Downloads | 1266 |
+| Git Clones (14-day) | 337 |
+| **Total Acquisitions** | **1603** |
 
 ---
 
@@ -54,10 +54,10 @@
 
 | Source | Views | Unique |
 |--------|-------|--------|
-| github.com | 102 | 31 |
-| Google | 60 | 51 |
-| kingmods.net | 15 | 5 |
-| Bing | 6 | 4 |
+| github.com | 103 | 27 |
+| Google | 51 | 43 |
+| kingmods.net | 9 | 3 |
+| Bing | 4 | 3 |
 | DuckDuckGo | 2 | 1 |
 | away.vk.ru | 2 | 1 |
 | ya.ru | 2 | 1 |
@@ -82,16 +82,16 @@
 
 | Page | Views | Unique |
 |------|-------|--------|
-| `/Realistic-Farming/FS25_NPCFavor` | 227 | 123 |
-| `/Realistic-Farming/FS25_NPCFavor/releases/tag/v1.3.0.0` | 22 | 17 |
-| `/Realistic-Farming/FS25_NPCFavor/releases` | 18 | 14 |
-| `/Realistic-Farming/FS25_NPCFavor/issues` | 9 | 7 |
-| `/Realistic-Farming/FS25_NPCFavor/wiki` | 6 | 5 |
-| `/Realistic-Farming/FS25_NPCFavor/tree/main` | 6 | 4 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/docs/README.md` | 6 | 2 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/README.md` | 4 | 4 |
-| `/Realistic-Farming/FS25_NPCFavor/pulls` | 2 | 2 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/ROADMAP.md` | 2 | 1 |
+| `/Realistic-Farming/FS25_NPCFavor` | 203 | 102 |
+| `/Realistic-Farming/FS25_NPCFavor/releases/tag/v1.3.0.0` | 25 | 18 |
+| `/Realistic-Farming/FS25_NPCFavor/releases` | 20 | 16 |
+| `/Realistic-Farming/FS25_NPCFavor/tree/main` | 7 | 5 |
+| `/Realistic-Farming/FS25_NPCFavor/blob/main/docs/README.md` | 7 | 3 |
+| `/Realistic-Farming/FS25_NPCFavor/issues` | 6 | 4 |
+| `/Realistic-Farming/FS25_NPCFavor/blob/main/README.md` | 2 | 2 |
+| `/Realistic-Farming/FS25_NPCFavor/blob/main/main.lua` | 2 | 2 |
+| `/Realistic-Farming/FS25_NPCFavor/branches` | 2 | 2 |
+| `/Realistic-Farming/FS25_NPCFavor/compare/v1.2.7.66-pre...v1.3.0.0` | 2 | 2 |
 
 ---
 
