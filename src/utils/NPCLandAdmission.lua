@@ -108,9 +108,13 @@ end
 function NPCLandAdmission.contractOnParcel(farmlandId)
     local ok, missions = pcall(function() return g_missionManager:getMissions() end)
     if not ok or type(missions) ~= "table" then return nil end
+    -- MissionStatus: CREATED 1, PREPARING 2, RUNNING 3 (engine MissionStatus.lua); the
+    -- engine names are used when present, the numbers are the verified fallback.
+    local firstOpen = (MissionStatus and MissionStatus.CREATED) or 1
+    local lastOpen = (MissionStatus and MissionStatus.RUNNING) or 3
     for _, mission in ipairs(missions) do
         if type(mission) == "table" and type(mission.status) == "number"
-            and mission.status >= 1 and mission.status <= 3 then
+            and mission.status >= firstOpen and mission.status <= lastOpen then
             local okP, parcel = pcall(NPCLandAdmission.fieldParcelId, mission.field)
             if okP and parcel ~= nil and parcel == farmlandId then return mission end
             if mission.farmlandId ~= nil and mission.farmlandId == farmlandId then return mission end
