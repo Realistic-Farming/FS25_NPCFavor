@@ -95,23 +95,25 @@ function NPCLandAdmission.resolveOwner(farmlandId, ownershipFlips)
     return owner
 end
 
---- The field contract (mission of any status) that sits on a parcel, or nil.
--- A mission holds `mission.field` and a field holds `field.farmland`. The parcel is read
--- with fieldParcelId, NOT with mission:getFarmlandId(), which returns the FIELD id
--- (AbstractFieldMission.lua:367-374). A finished mission the player has not dismissed
--- still counts: that is the safe side. A mission with no field (a transport mission) is
--- skipped. This is the single local read of "who holds work on this parcel"; the suite's
--- farm-of-record helper replaces the body of this one function when it exists.
+--- The contract that holds a parcel NOW, or nil. A mission holds the parcel while the
+-- engine can still delete or fail it: status CREATED, PREPARING or RUNNING
+-- (MissionStatus 1 to 3). A FINISHED or DISMISSED mission is done: the engine never
+-- deletes it for ownership, and a contract the player never dismisses must not block a
+-- parcel for ever (D4 of the spec). The parcel is the field's parcel (`mission.field.farmland.id`)
+-- or, for deadwood, tree transport and rock missions that carry no field, `mission.farmlandId`.
+-- A mission's own getFarmlandId() is not used. This is the single local read of "who holds
+-- work on this parcel"; the suite's farm-of-record helper replaces its body when it exists.
 -- @param farmlandId  positive parcel id
 -- @return table|nil  the mission
 function NPCLandAdmission.contractOnParcel(farmlandId)
     local ok, missions = pcall(function() return g_missionManager:getMissions() end)
     if not ok or type(missions) ~= "table" then return nil end
     for _, mission in ipairs(missions) do
-        if type(mission) == "table" then
-            -- A mission with no field gives no parcel (fieldParcelId answers nil).
+        if type(mission) == "table" and type(mission.status) == "number"
+            and mission.status >= 1 and mission.status <= 3 then
             local okP, parcel = pcall(NPCLandAdmission.fieldParcelId, mission.field)
             if okP and parcel ~= nil and parcel == farmlandId then return mission end
+            if mission.farmlandId ~= nil and mission.farmlandId == farmlandId then return mission end
         end
     end
     return nil

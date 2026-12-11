@@ -56,9 +56,13 @@ g_currentMission.aiJobTypeManager = {
 -- The mock mission manager. A mission is { field = { farmland = { id = P } }, status = S }.
 local MISSIONS = {}
 g_missionManager = { getMissions = function() return MISSIONS end }
+-- MissionStatus: CREATED 1, PREPARING 2, RUNNING 3, FINISHED 4, DISMISSED 5.
 local function contract(parcel, status)
-    MISSIONS[#MISSIONS + 1] = { field = { farmland = { id = parcel } }, status = status or 0,
-        getFarmlandId = function() return 12 end }   -- the FIELD id (a decoy), never the parcel
+    MISSIONS[#MISSIONS + 1] = { field = { farmland = { id = parcel } }, status = status or 1,
+        getFarmlandId = function() return 12 end }   -- a decoy: the mod never reads it
+end
+local function nonFieldContract(parcel, status)   -- deadwood, tree transport, rock: no field
+    MISSIONS[#MISSIONS + 1] = { farmlandId = parcel, status = status or 1 }
 end
 
 W.owners[10] = 0; W.owners[11] = 0; W.owners[12] = 0; W.owners[13] = 1
@@ -77,23 +81,32 @@ local sys = newSys()
 
 -- ===== A: admission =====
 T.eq("A1 unowned parcel, no mission at all: ALLOW", (sys:admitFarmlandId(10)), A.ALLOW)
-contract(11, 0)   -- CREATED (offered)
+contract(11, 1)   -- CREATED (offered)
 local st, why = sys:admitFarmlandId(11)
 T.eq("A2 unowned parcel with an offered contract: UNAVAILABLE", st, A.UNAVAILABLE)
 T.eq("A3 with the reason MISSION", why, "MISSION")
-MISSIONS = {}; contract(11, 1)   -- RUNNING
+MISSIONS = {}; contract(11, 3)   -- RUNNING
 T.eq("A4 a running contract: UNAVAILABLE", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
-MISSIONS = {}; contract(11, 2)   -- FINISHED, not dismissed
-T.eq("A5 a finished contract the player has not dismissed: UNAVAILABLE", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
+MISSIONS = {}; contract(11, 2)   -- PREPARING
+T.eq("A5 a preparing contract: UNAVAILABLE", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
+MISSIONS = {}; contract(11, 4)   -- FINISHED, never dismissed
+T.eq("A5b a FINISHED contract no longer holds the parcel (the engine never deletes it)", (sys:admitFarmlandId(11)), A.ALLOW)
+MISSIONS = {}; contract(11, 5)
+T.eq("A5c a DISMISSED contract does not hold it", (sys:admitFarmlandId(11)), A.ALLOW)
+MISSIONS = {}; nonFieldContract(11, 1)
+T.eq("A5d a deadwood or rock contract (mission.farmlandId, no field) holds the parcel", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
+MISSIONS = {}; nonFieldContract(11, 4)
+T.eq("A5e and a finished one does not", (sys:admitFarmlandId(11)), A.ALLOW)
+MISSIONS = {}; contract(11, 1)
 T.eq("A6 the same by world position", (sys:admitPosition(200, 200)), A.UNAVAILABLE)
 T.eq("A7 a contract on another parcel does not block parcel 10", (sys:admitFarmlandId(10)), A.ALLOW)
-MISSIONS = { { status = 0 }, { status = 0, field = nil } }   -- transport missions, no field
+MISSIONS = { { status = 1 }, { status = 1, field = nil } }   -- transport missions, no field
 T.eq("A8 a mission with no field is ignored", (sys:admitFarmlandId(11)), A.ALLOW)
-MISSIONS = {}; contract(13, 0)
+MISSIONS = {}; contract(13, 1)
 T.eq("A9 the farmer's own parcel stays DENY_PLAYER", (sys:admitFarmlandId(13)), A.DENY_PLAYER)
-MISSIONS = {}; contract(10, 0); contract(12, 0); contract(11, 0)
+MISSIONS = {}; contract(10, 1); contract(12, 1); contract(11, 1)
 T.eq("A9b the contract is found behind other contracts (the last of three)", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 T.eq("A10 mission:getFarmlandId (the FIELD id, here 12) is not used as the parcel",
     (sys:admitFarmlandId(12)), A.ALLOW)
 MISSIONS = {}
@@ -113,7 +126,7 @@ local function workNPC(x, z, parcel)
         realTractor = { isNPCVehicle = true, getCanStartFieldWork = function() return true end },
         assignedField = { farmlandId = parcel, id = parcel, center = { x = x, y = 0, z = z } } }
 end
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 W.flips, W.jobsCreated = {}, 0
 local npcB = workNPC(200, 200, 11)
 local startedB = sys:startNPCFieldWorkOwned(npcB)
@@ -135,7 +148,7 @@ local function holder()
         assignedFields = { { fieldId = 1, farmlandId = 11, id = 11, center = { x = 200, y = 0, z = 200 } } },
         assignedField = { farmlandId = 11, id = 11, center = { x = 200, y = 0, z = 200 } } }
 end
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 local npcC = holder()
 T.eq("C1 the review clears nothing for a contract", sys:reviewLandAdmission(npcC), 0)
 T.ok("C2 the parcel stays assigned", npcC.assignedFarmland ~= nil and #npcC.assignedFields == 1)
@@ -159,7 +172,7 @@ local function rollFor(npc)
     NPCTreatment:breakfastRoll(sys)
     return npc._pendingTreat
 end
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 rolled = 0
 T.eq("D1 no treatment is queued on a parcel under a contract", rollFor(holder()), nil)
 T.eq("D2 and the roll was not even asked", rolled, 0)
@@ -171,7 +184,7 @@ g_fieldManager = { fields = {
     { posX = 200, posZ = 200, farmland = { id = 11 } },
     { posX = 100, posZ = 100, farmland = { id = 10 } },
 } }
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 local pick = sys:findNearestField(200, 200, 1)
 T.ok("E1 the picker skips the contract field and takes the other", pick ~= nil and pick.farmlandId == 10)
 MISSIONS = {}
@@ -179,8 +192,19 @@ pick = sys:findNearestField(200, 200, 1)
 T.ok("E2 with no contract the nearest field is taken", pick ~= nil and pick.farmlandId == 11)
 
 -- ===== F: synthetic records are not parcel claims =====
-MISSIONS = {}; contract(11, 0)
+MISSIONS = {}; contract(11, 1)
 T.eq("F1 a synthetic record on that ground is still judged by position only",
     sys:admitFieldRecord({ isSynthetic = true, id = 0, center = { x = 200, y = 0, z = 200 } }), A.ALLOW)
+
+-- ===== G: the producer (assignFarmlands runs once a session and never gives a parcel back) =====
+MISSIONS = {}; contract(11, 1)
+g_fieldManager = { fields = {} }
+g_farmlandManager.getFarmlands = function() return { { id = 11, posX = 5, posZ = 5 } } end
+local farmer = { id = 77, name = "Gus", role = "farmer", isActive = true, homePosition = { x = 6, y = 0, z = 6 } }
+sys.activeNPCs = { farmer }
+sys:assignFarmlands()
+T.ok("G1 a parcel under a contract at load is still assigned to the neighbour (for the session)",
+    farmer.assignedFarmland ~= nil and farmer.assignedFarmland.farmlandId == 11)
+g_farmlandManager.getFarmlands = nil
 
 T.summary()

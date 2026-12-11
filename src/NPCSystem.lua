@@ -1998,7 +1998,10 @@ function NPCSystem:assignFarmlands()
             -- wrong classification here was permanent for the session.
             -- A parcel that does not classify ALLOW is never written into
             -- assignedFarmland or assignedFields at all.
-            if self:admitFarmlandId(farmlandId) == NPCLandAdmission.ALLOW then
+            -- A contract on the parcel (MISSION) is a refusal for today only, so the
+            -- producer (which runs once a session) still assigns the parcel.
+            local admitStatus, admitReason = self:admitFarmlandId(farmlandId)
+            if admitStatus == NPCLandAdmission.ALLOW or admitReason == "MISSION" then
                 table.insert(assignableFarmlands, {
                     farmlandId = farmlandId,
                     name = farmlandName or ("Farmland #" .. tostring(farmlandId)),
