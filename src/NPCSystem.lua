@@ -1527,6 +1527,7 @@ end
 --- coordinates).
 -- @return string status
 function NPCSystem:admitFarmlandId(farmlandId)
+    -- Second return: the reason (for example "MISSION", a short-term refusal).
     return NPCLandAdmission.classifyFarmlandId(farmlandId, self._ownershipFlips)
 end
 
@@ -1668,7 +1669,11 @@ function NPCSystem:reviewLandAdmission(npc)
 
     local denied = 0
     for _, farmlandId in ipairs(parcels) do
-        if self:admitFarmlandId(farmlandId) ~= NPCLandAdmission.ALLOW then
+        local status, reason = self:admitFarmlandId(farmlandId)
+        -- A contract on the parcel (MISSION) is a refusal for today only: keep the
+        -- parcel assigned. The producer runs once a session and never gives a parcel
+        -- back, so clearing it here would strip the neighbour's field for good.
+        if status ~= NPCLandAdmission.ALLOW and reason ~= "MISSION" then
             if self:clearDeniedParcel(npc, farmlandId) then
                 denied = denied + 1
             end

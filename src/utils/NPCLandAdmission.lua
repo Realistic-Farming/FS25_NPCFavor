@@ -95,6 +95,28 @@ function NPCLandAdmission.resolveOwner(farmlandId, ownershipFlips)
     return owner
 end
 
+--- The field contract (mission of any status) that sits on a parcel, or nil.
+-- A mission holds `mission.field` and a field holds `field.farmland`. The parcel is read
+-- with fieldParcelId, NOT with mission:getFarmlandId(), which returns the FIELD id
+-- (AbstractFieldMission.lua:367-374). A finished mission the player has not dismissed
+-- still counts: that is the safe side. A mission with no field (a transport mission) is
+-- skipped. This is the single local read of "who holds work on this parcel"; the suite's
+-- farm-of-record helper replaces the body of this one function when it exists.
+-- @param farmlandId  positive parcel id
+-- @return table|nil  the mission
+function NPCLandAdmission.contractOnParcel(farmlandId)
+    local ok, missions = pcall(function() return g_missionManager:getMissions() end)
+    if not ok or type(missions) ~= "table" then return nil end
+    for _, mission in ipairs(missions) do
+        if type(mission) == "table" then
+            -- A mission with no field gives no parcel (fieldParcelId answers nil).
+            local okP, parcel = pcall(NPCLandAdmission.fieldParcelId, mission.field)
+            if okP and parcel ~= nil and parcel == farmlandId then return mission end
+        end
+    end
+    return nil
+end
+
 --- Classify a KNOWN parcel id. Steps 2 to 4 of the resolution order; the caller has
 --- already done step 1 (or holds the id for another reason, as the assignment
 --- producer does).
@@ -126,7 +148,15 @@ function NPCLandAdmission.classifyFarmlandId(farmlandId, ownershipFlips)
     -- and that ordering is the whole reason the rule works: SPECTATOR_FARM_ID is also
     -- zero, so a lookup on owner zero returns a resolvable spectator farm object and a
     -- rule that resolves the farm first denies every unowned parcel on the map.
-    if owner == A.noOwnerFarmId() then return A.ALLOW end
+    if owner == A.noOwnerFarmId() then
+        -- NPC-T2. A field contract lives only on a parcel with no owner (the engine
+        -- deletes an offered one the moment the parcel gets an owner), so an unowned
+        -- parcel with a contract on it is the player's work, not free ground. The
+        -- refusal is SHORT TERM: the reason is MISSION and the morning review keeps
+        -- the parcel assigned, so the neighbour works it again once the contract is gone.
+        if A.contractOnParcel(farmlandId) ~= nil then return A.UNAVAILABLE, "MISSION" end
+        return A.ALLOW
+    end
 
     -- Any currently resolvable ordinary farm owns this as player land, whatever its
     -- membership list says (Arissani's ruling 2026-09-14). Membership never decides
