@@ -59,7 +59,7 @@ g_missionManager = { getMissions = function() return MISSIONS end }
 -- MissionStatus: CREATED 1, PREPARING 2, RUNNING 3, FINISHED 4, DISMISSED 5.
 local function contract(parcel, status)
     MISSIONS[#MISSIONS + 1] = { field = { farmland = { id = parcel } }, status = status or 1,
-        getFarmlandId = function() return 12 end }   -- a decoy: the mod never reads it
+        getFarmlandId = function() return parcel end }   -- as the engine: a field's id is its parcel id
 end
 local function nonFieldContract(parcel, status)   -- deadwood, tree transport, rock: no field
     MISSIONS[#MISSIONS + 1] = { farmlandId = parcel, status = status or 1 }
@@ -107,8 +107,7 @@ T.eq("A9 the farmer's own parcel stays DENY_PLAYER", (sys:admitFarmlandId(13)), 
 MISSIONS = {}; contract(10, 1); contract(12, 1); contract(11, 1)
 T.eq("A9b the contract is found behind other contracts (the last of three)", (sys:admitFarmlandId(11)), A.UNAVAILABLE)
 MISSIONS = {}; contract(11, 1)
-T.eq("A10 mission:getFarmlandId (the FIELD id, here 12) is not used as the parcel",
-    (sys:admitFarmlandId(12)), A.ALLOW)
+T.eq("A10 a contract on parcel 11 does not hold parcel 12", (sys:admitFarmlandId(12)), A.ALLOW)
 MISSIONS = {}
 T.eq("A11 the refusal ends when the contract is gone", (sys:admitFarmlandId(11)), A.ALLOW)
 local saved = g_missionManager

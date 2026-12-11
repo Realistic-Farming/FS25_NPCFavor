@@ -101,7 +101,8 @@ end
 -- deletes it for ownership, and a contract the player never dismisses must not block a
 -- parcel for ever (D4 of the spec). The parcel is the field's parcel (`mission.field.farmland.id`)
 -- or, for deadwood, tree transport and rock missions that carry no field, `mission.farmlandId`.
--- A mission's own getFarmlandId() is not used. This is the single local read of "who holds
+-- (In the engine a field's id is its parcel id, so mission:getFarmlandId() would give the same
+-- parcel; the mod reads the field's parcel directly.) This is the single local read of "who holds
 -- work on this parcel"; the suite's farm-of-record helper replaces its body when it exists.
 -- @param farmlandId  positive parcel id
 -- @return table|nil  the mission
