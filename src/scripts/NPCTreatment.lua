@@ -176,7 +176,11 @@ function NPCTreatment:breakfastRoll(selfNpcSystem)
         end
         if npc and npc.isActive and npc.assignedFarmland and npc.assignedFarmland.farmlandId then
             local fid = npc.assignedFarmland.farmlandId
-            local treatToday, chemId = self:rollTreatToday(npc, fid)
+            -- A parcel under a contract today (MISSION) is not treated today.
+            local treatToday, chemId = false, nil
+            if selfNpcSystem:admitFarmlandId(fid) == NPCLandAdmission.ALLOW then
+                treatToday, chemId = self:rollTreatToday(npc, fid)
+            end
             if treatToday and chemId then
                 npc._pendingTreat = { fieldId = fid, chemId = chemId }
             end
