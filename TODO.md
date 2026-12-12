@@ -187,3 +187,9 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] `build.py`: keeps `.git`, `.github/`, `docs/`, the Markdown files and the Python helpers under `translations/` out of the zip. Every build shipped the repo's docs and tooling to players; nothing in the mod loads any of them.
 - [x] Built from a worktree before and after this change: development's zip had 114 entries, 23 of them `.git`, `.github/`, `docs/`, the Markdown files and `translations/*.py`; this branch's has 91, with exactly those 23 removed, every other entry byte-identical (CRC), nothing added.
 - Build tooling only, no in-game check (TESTING row 573).
+
+## 2026-12-11: save during a field job (#146)
+
+- [x] `NPCSystem:writeFarmlandWithOriginalOwners`, hooked on `FarmlandManager.saveToXMLFile` in `main.lua`; `NPCSystem:saveToXMLFile` no longer restores the flips after the base write. 1841 offline assertions pass, a 14 mutant battery is all killed, one in-game A/B.
+- [~] Owed: a full tractor job through a save, multiplayer, and a reload of the written file.
+- [ ] Known gap: a save already written with a leaked owner stays wrong; nothing repairs it on load.

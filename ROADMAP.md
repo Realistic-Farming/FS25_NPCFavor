@@ -205,3 +205,9 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] `build.py` keeps `.git`, `.github/`, `docs/`, the Markdown files and the Python helpers under `translations/` out of the zip. Every build shipped the repo's docs and tooling to players; nothing in the mod loads any of them.
 - Build tooling only, no in-game check (TESTING row 573). Found by a fleet sweep that built every mod once from development in a throwaway worktree, on Tyson's word of 2026-10-14.
+
+## 2026-12-11: a save during a neighbour's field job keeps the borrowed owner out of farmland.xml (#146)
+
+- [x] A save written while a neighbour works a field with the real AI job used to write the player's farm as that parcel's owner into `farmland.xml` (the restore ran after the base game wrote the file). The file is now written with the original owner, and the running job keeps its borrowed farm until it ends.
+- [x] In game on latest development against this branch: the written file holds the original owner (development: the borrowed one), and the owner in memory after the save is the borrowed farm while the job runs.
+- [~] Not proved: a full job with a tractor, multiplayer, a reload of the saved file, and saves already written with a leaked owner.
