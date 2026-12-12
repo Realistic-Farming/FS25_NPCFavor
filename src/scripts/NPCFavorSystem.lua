@@ -687,6 +687,14 @@ function NPCFavorSystem:canNPCRequestFavor(npc)
     return true
 end
 
+--- A favor owns its reward table; the favor type's table is shared by every favor of the type.
+function NPCFavorSystem.copyReward(reward)
+    if type(reward) ~= "table" then return reward end
+    local copy = {}
+    for k, v in pairs(reward) do copy[k] = v end
+    return copy
+end
+
 function NPCFavorSystem:createFavor(npc, favorTypeId)
     local favorType = nil
     for _, ft in ipairs(self.favorTypes) do
@@ -734,7 +742,8 @@ function NPCFavorSystem:createFavor(npc, favorTypeId)
         requirements = favorType.requirements,
         
         -- Rewards and penalties
-        reward = favorType.reward,
+        -- A copy: the playerInitiated bonus below edits it, and favorType.reward is shared.
+        reward = NPCFavorSystem.copyReward(favorType.reward),
         penalty = favorType.penalty,
         
         -- Location info (where favor needs to be done)
