@@ -9,7 +9,6 @@
 
 ## Recently merged
 
-- **2026-12-11** A save written while a neighbour works a field with the real AI job no longer writes the borrowed owner (the player's farm) into farmland.xml: the farmland file is written with the original owners and the job keeps its borrowed farm (#146). Covered in game: a flip, a career save, then the written file read back.
 - **2026-11-15** Favor pop-ups reach the players they belong to (multiplayer): "New: ... needs help", "Step N done", "Done", "Failed", "Cancelled", "Perfect" and "Favor accepted" were raised on the host's own screen only, so a joined player on a dedicated server saw none of them. The host now sends each pop-up to the connected players of the farm that owns the favor, worded in the receiving player's own language; an offer nobody owns yet goes to every player who has a farm, and companion work goes to its owning and its addressed farm. The host's own screen follows the same audience, so it no longer shows another farm's pop-ups. In-game check pending.
 - **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): the host now accepts the exact pending offer the player selected. Before this, every accept was refused with "That offer changed. Let me look again." whenever a neighbour held two pending offers, which the random generator makes once its cooldown has run, so neither offer could be taken. Offers a neighbour holds one at a time are unchanged. In-game check pending.
 - **2026-11-15** Favor step progress counts the players of the farm that owns the favor (multiplayer correction): the host now measures a favor's steps from every connected player of the owning farm, read from the engine's player list. Before this, a dedicated server, which has no local player and so reads no position of its own, could not see a joined player walk up to a step: no step completed, the progress bar stayed at zero and the arrow never moved on. Single player is unchanged. A listen host's own walking now counts only for a favor of the host's own farm. Not in this change: the favor pop-ups ("Step done", completed, failed) are raised on the host's own screen only, so a joined player still sees none of them. In-game check pending.
@@ -206,3 +205,9 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] `build.py` keeps `.git`, `.github/`, `docs/`, the Markdown files and the Python helpers under `translations/` out of the zip. Every build shipped the repo's docs and tooling to players; nothing in the mod loads any of them.
 - Build tooling only, no in-game check (TESTING row 573). Found by a fleet sweep that built every mod once from development in a throwaway worktree, on Tyson's word of 2026-10-14.
+
+## 2026-12-11: a save during a neighbour's field job keeps the borrowed owner out of farmland.xml (#146)
+
+- [x] A save written while a neighbour works a field with the real AI job used to write the player's farm as that parcel's owner into `farmland.xml` (the restore ran after the base game wrote the file). The file is now written with the original owner, and the running job keeps its borrowed farm until it ends.
+- [x] In game on latest development against this branch: the written file holds the original owner (development: the borrowed one), and the owner in memory after the save is the borrowed farm while the job runs.
+- [~] Not proved: a full job with a tractor, multiplayer, a reload of the saved file, and saves already written with a leaked owner.
