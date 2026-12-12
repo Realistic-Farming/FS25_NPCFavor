@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Tetangga itu tidak ada di sini untuk diajak bicara."/>
 		<text name="npc_dialog_refused_far" text="Kamu terlalu jauh untuk melakukan itu."/>
 		<text name="npc_dialog_refused_farm" text="Kamu harus berada di pertanian untuk melakukan itu."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Tawaran itu berubah. Biar kulihat lagi."/>
 		<text name="npc_dialog_refused_request_reuse" text="Permintaan itu sudah dijawab dengan cara lain."/>
 		<text name="npc_dialog_refused_relationship" text="Tetangga ini belum cukup mengenalmu."/>

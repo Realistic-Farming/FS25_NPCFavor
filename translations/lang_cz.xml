@@ -445,6 +445,7 @@
 		<text name="npc_dialog_refused_person" text="Tento soused tu není, aby si s vámi promluvil."/>
 		<text name="npc_dialog_refused_far" text="Na to jste příliš daleko."/>
 		<text name="npc_dialog_refused_farm" text="K tomu musíte být na farmě."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Tato nabídka se změnila. Podívám se znovu."/>
 		<text name="npc_dialog_refused_request_reuse" text="Na tento požadavek už byla dána jiná odpověď."/>
 		<text name="npc_dialog_refused_relationship" text="Tento soused vás ještě nezná dost dobře."/>

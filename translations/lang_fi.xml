@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Tuo naapuri ei ole täällä juttelemassa."/>
 		<text name="npc_dialog_refused_far" text="Olet liian kaukana tehdäksesi tuon."/>
 		<text name="npc_dialog_refused_farm" text="Sinun täytyy olla tilalla tehdäksesi tuon."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Tuo tarjous muuttui. Anna kun katson uudestaan."/>
 		<text name="npc_dialog_refused_request_reuse" text="Tuohon pyyntöön on jo vastattu toisin."/>
 		<text name="npc_dialog_refused_relationship" text="Tämä naapuri ei tunne sinua vielä tarpeeksi hyvin."/>

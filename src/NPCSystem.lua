@@ -5599,6 +5599,42 @@ function NPCSystem:hasActiveFavorOfType(favorType, farmId)
     return false
 end
 
+--- How many accepted favors (status active or in_progress, owned by the farm) a farm
+--- holds. Pending offers, recovery holds and finished rows do not count: the same
+--- rows hasActiveFavorOfType reads.
+function NPCSystem:countActiveFavorsForFarm(farmId)
+    local favors = self.favorSystem ~= nil and self.favorSystem:getActiveFavors() or nil
+    if type(favors) ~= "table" then return 0 end
+    local n = 0
+    for _, favor in ipairs(favors) do
+        if (favor.status == "active" or favor.status == "in_progress") and favor.ownerFarmId == farmId then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+--- The Multiple Favors / Max Active Favors settings, applied on the host at the
+--- moment a favor is accepted. Returns the refusal key when the farm already holds
+--- as many accepted favors as the settings allow, nil when it may accept another.
+--- Allow Multiple Favors off means one at a time; Max Active Favors is the cap.
+--- A setting that is nil or not a number imposes no limit of its own. An old save
+--- without the key loads the shipped default (20, the setting's top), which no farm reaches.
+function NPCSystem:favorAcceptLimitKey(farmId)
+    local settings = self.settings
+    if settings == nil then return nil end
+    local limit = nil
+    if settings.allowMultipleFavors == false then limit = 1 end
+    local maxActive = settings.maxActiveFavors
+    if type(maxActive) == "number" and maxActive >= 1 and (limit == nil or maxActive < limit) then
+        limit = math.floor(maxActive)
+    end
+    if limit ~= nil and self:countActiveFavorsForFarm(farmId) >= limit then
+        return "npc_dialog_refused_limit"
+    end
+    return nil
+end
+
 -- =========================================================
 -- RSF-F148: farm lifecycle messages and recovery entry points
 -- =========================================================
@@ -5696,6 +5732,10 @@ function NPCSystem:serverAcceptFavor(npc, farmId, selection)
     end
     if record.rewardPaidPresent ~= true or record.rewardPaid ~= false then return false, "npc_dialog_refused_stale" end
 
+    -- Max Active Favors / Allow Multiple Favors: refused on the host, never only in the dialog.
+    local limitKey = self:favorAcceptLimitKey(farmId)
+    if limitKey ~= nil then return false, limitKey end
+
     local accepted = fav:acceptFavorForNPC(npc.id, farmId, record)
     if accepted ~= record then
         return false, "npc_dialog_refused_stale"
@@ -5768,6 +5808,9 @@ function NPCSystem:serverAcceptContributedFavor(npc, farmId, selection)
     if fav == nil or fav.acceptContributedFavor == nil then return false, "npc_dialog_unavailable" end
     local record, why = self:_selectedWorkRecord(npc, selection)
     if record == nil then return false, why end
+    -- The same host-side limit as the built-in accept (companion work is an active favor of the farm).
+    local limitKey = self:favorAcceptLimitKey(farmId)
+    if limitKey ~= nil then return false, limitKey end
     local ok, reason = fav:acceptContributedFavor(record.id, selection.recordRevision, npc.id, farmId)
     if not ok then
         if reason == "not_addressed" then return false, "npc_dialog_refused_farm" end
