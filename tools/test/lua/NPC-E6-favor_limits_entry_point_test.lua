@@ -458,17 +458,17 @@ end
 
 -- D: the shipped defaults and old saves
 do
-    local server, A = limitWorld("d1", 7)
-    T.eq("D1 the shipped defaults are multiple on, maximum 5", tostring(server.settings.allowMultipleFavors) .. "/" .. tostring(server.settings.maxActiveFavors), "true/5")
-    local last
-    for i = 1, 5 do
+    local server, A = limitWorld("d1", 8)
+    T.eq("D1 the shipped defaults are multiple on, maximum 20 (the setting's top, so play is unchanged)", tostring(server.settings.allowMultipleFavors) .. "/" .. tostring(server.settings.maxActiveFavors), "true/20")
+    for i = 1, 7 do
         local f, r = acceptFor(A, i, 1)
         T.eq("D" .. (1 + i) .. " default settings accept favour " .. i, r.result .. "/" .. status(f), R.RESULT_ACCEPTED .. "/active")
     end
-    local f6, r6 = acceptFor(A, 6, 1)
-    T.eq("D7 the sixth accept by one farm is refused under the default of 5", r6.messageKey .. "/" .. status(f6), LIMIT .. "/pending")
-    -- Offered but not accepted does not count: farm holds 5, the 6th offer exists and is pending.
-    T.eq("D8 a pending offer is not counted", held(server, 1), 5)
+    T.eq("D8 all seven accepted under the defaults", held(server, 1), 7)
+    -- A player who lowers the setting gets the limit from then on.
+    server.settings.maxActiveFavors = 5
+    local f8, r8 = acceptFor(A, 8, 1)
+    T.eq("D8b lowering the setting to 5 refuses the next accept of a farm holding 7", r8.messageKey .. "/" .. status(f8), LIMIT .. "/pending")
 end
 do
     local server, A = limitWorld("d2", 9)

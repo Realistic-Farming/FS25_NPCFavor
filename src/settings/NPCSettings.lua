@@ -75,7 +75,7 @@ function NPCSettings:resetToDefaults()
     self.npcDriveVehicles = true
     self.npcVehicleMode = "hybrid"      -- "hybrid" (static prop, real when working), "realistic" (always real), "visual" (props only)
     self.allowMultipleFavors = true
-    self.maxActiveFavors = 5
+    self.maxActiveFavors = 20      -- the setting's top: no farm reaches it, so play is unchanged until a player lowers it
     self.favorTimeLimit = true
     self.relationshipDecay = false
     self.decayRate = 1

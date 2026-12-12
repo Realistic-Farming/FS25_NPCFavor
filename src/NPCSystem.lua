@@ -5619,7 +5619,7 @@ end
 --- as many accepted favors as the settings allow, nil when it may accept another.
 --- Allow Multiple Favors off means one at a time; Max Active Favors is the cap.
 --- A setting that is nil or not a number imposes no limit of its own. An old save
---- without the key still loads the shipped default (5), so it is limited too.
+--- without the key loads the shipped default (20, the setting's top), which no farm reaches.
 function NPCSystem:favorAcceptLimitKey(farmId)
     local settings = self.settings
     if settings == nil then return nil end
