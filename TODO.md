@@ -9,6 +9,7 @@ This TODO reflects the **honest current state** of the mod. The "Done" block bel
 
 ## Recently merged
 
+- **2026-12-11** A save during a neighbour's field job no longer leaves the borrowed owner in farmland.xml (#146). Not covered: a full job with a tractor, multiplayer, and saves already written with a leaked owner.
 - **2026-11-15** Favor pop-ups reach the owning farm's players. In-game owed: on a dedicated server, one player accepts a favor; that player and a second player of the same farm both see "Favor accepted", then the green "Step N done" when the first walks to a spot and "Done" at the end; a player of another farm sees none of these.
 - **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): a neighbour who holds two pending offers no longer refuses both. In-game owed: with one neighbour holding two pending offers, accept the second one listed, then the first; each accepts without "That offer changed".
 - **2026-11-15** Favor step progress counts the players of the owning farm: on a dedicated server a joined player walking to a favor's spot now completes the step and the arrow moves on. In-game owed: on a dedicated server, accept a favor that has map spots (for example a harvest favor), walk to the first spot; the favor's progress rises and its arrow moves to the next spot. Still owed, separate: the favor pop-ups do not reach a joined player.
