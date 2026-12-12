@@ -786,6 +786,23 @@ local function discoverMissionInfo()
     return nil
 end
 
+-- The farmland file is written inside the base FSCareerMissionInfo.saveToXMLFile, before the
+-- appended hook below runs. Write it with the original owner of every parcel an NPC job has
+-- borrowed, so a save during a field job never leaves the borrowed owner on disk.
+if FarmlandManager and FarmlandManager.saveToXMLFile then
+    FarmlandManager.saveToXMLFile = Utils.overwrittenFunction(
+        FarmlandManager.saveToXMLFile,
+        function(farmlandManager, superFunc, ...)
+            if npcSystem and npcSystem.writeFarmlandWithOriginalOwners then
+                return npcSystem:writeFarmlandWithOriginalOwners(farmlandManager, superFunc, ...)
+            end
+            return superFunc(farmlandManager, ...)
+        end
+    )
+else
+    print("[NPC Favor] WARNING: FarmlandManager.saveToXMLFile not found; a save during a field job can keep the borrowed owner")
+end
+
 -- Hook save — FS25 calls this when the player saves their game
 if FSCareerMissionInfo and FSCareerMissionInfo.saveToXMLFile then
     FSCareerMissionInfo.saveToXMLFile = Utils.appendedFunction(

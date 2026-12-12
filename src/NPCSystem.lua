@@ -3353,9 +3353,14 @@ end
 -- farms aren't real land-owning farms (the engine has no farm-creation API). So
 -- we TEMPORARILY transfer the field's farmland to a real farm (the local
 -- player's) for the duration of the job, then restore the original owner when it
--- ends. A save-hook safeguard (restoreAllOwnershipFlips, called at the top of
--- saveToXMLFile) restores every flip before any save writes, so a temporary flip
--- can never persist to disk.
+-- ends. The farmland file is written by FarmlandManager:saveToXMLFile, which the
+-- base game calls INSIDE FSCareerMissionInfo:saveToXMLFile. This mod's own save
+-- function is appended to that one, so it runs after the farmland file is
+-- written: restoreAllOwnershipFlips there cannot keep a flip off the disk.
+-- writeFarmlandWithOriginalOwners (hooked on FarmlandManager:saveToXMLFile in
+-- main.lua) puts the original owners into the manager's table for the length of
+-- the write only, so the file never holds a borrowed owner and a job that is
+-- still running keeps its borrowed farm.
 
 --- Flip a farmland's owner to toFarmId, remembering the original for restore.
 function NPCSystem:_flipFarmlandOwnership(farmlandId, toFarmId)
@@ -3386,7 +3391,7 @@ function NPCSystem:_restoreNPCFieldOwnership(npc)
     end
 end
 
---- Restore ALL flipped farmlands (before every save, and on shutdown), so no
+--- Restore ALL flipped farmlands (town teardown and mission delete), so no
 -- temporary ownership ever persists.
 function NPCSystem:restoreAllOwnershipFlips()
     if not self._ownershipFlips or not g_farmlandManager then return end
@@ -3397,6 +3402,33 @@ function NPCSystem:restoreAllOwnershipFlips()
     for _, npc in ipairs(self.activeNPCs) do
         npc._ownedFarmland = nil
     end
+end
+
+--- Run the farmland file write with the ORIGINAL owner of every flipped parcel.
+-- Only the manager's owner table is swapped (no message is published, no job sees a
+-- change), and it is put back even when the write raises an error.
+-- @param farmlandManager  the FarmlandManager the write is for
+-- @param superFunc        the base FarmlandManager.saveToXMLFile
+-- @return whatever the base write returns
+function NPCSystem:writeFarmlandWithOriginalOwners(farmlandManager, superFunc, ...)
+    local flips = self._ownershipFlips
+    local mapping = farmlandManager and farmlandManager.farmlandMapping
+    if flips == nil or mapping == nil or next(flips) == nil then
+        return superFunc(farmlandManager, ...)
+    end
+    local ids, borrowed = {}, {}
+    for farmlandId, original in pairs(flips) do
+        ids[#ids + 1] = farmlandId
+        borrowed[farmlandId] = mapping[farmlandId]   -- nil is kept: an unmapped parcel is put back unmapped
+        mapping[farmlandId] = original
+    end
+    -- Lua 5.1: no table.pack. The base write returns one value (true or false).
+    local ok, result = pcall(superFunc, farmlandManager, ...)
+    for _, farmlandId in ipairs(ids) do
+        mapping[farmlandId] = borrowed[farmlandId]
+    end
+    if not ok then error(result, 0) end
+    return result
 end
 
 --- Classify what job a field needs right now by reading its crop + growth state.
@@ -6446,10 +6478,11 @@ local function writeOpaqueRowXML(xmlFile, key, raw)
 end
 
 function NPCSystem:saveToXMLFile(missionInfo)
-    -- Safeguard: restore any temporary field-ownership flips BEFORE saving so a
-    -- borrowed farmland can never persist to disk (see startNPCFieldWorkOwned).
-    pcall(function() self:restoreAllOwnershipFlips() end)
-
+    -- No flip restore here. This function is appended to the base save, which has
+    -- already written farmland.xml, so a restore here cannot change the file and
+    -- would only take the borrowed farm from a job that is still running. The file
+    -- is kept clean by writeFarmlandWithOriginalOwners (hooked in main.lua); the
+    -- flips are restored at job end, on town teardown and on mission delete.
     local ok, err = pcall(function()
         self:_doSaveToXMLFile(missionInfo)
     end)
