@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Den grannen är inte här att prata med."/>
 		<text name="npc_dialog_refused_far" text="Du är för långt bort för det."/>
 		<text name="npc_dialog_refused_farm" text="Du måste vara på en gård för att göra det."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Det erbjudandet ändrades. Låt mig titta igen."/>
 		<text name="npc_dialog_refused_request_reuse" text="Den begäran har redan besvarats på annat sätt."/>
 		<text name="npc_dialog_refused_relationship" text="Den här grannen känner dig inte tillräckligt väl än."/>

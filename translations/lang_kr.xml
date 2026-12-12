@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="그 이웃은 대화할 수 있는 자리에 없습니다."/>
 		<text name="npc_dialog_refused_far" text="그렇게 하기에는 너무 멀리 있습니다."/>
 		<text name="npc_dialog_refused_farm" text="그렇게 하려면 농장에 있어야 합니다."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="그 제안이 바뀌었습니다. 다시 확인해 보겠습니다."/>
 		<text name="npc_dialog_refused_request_reuse" text="그 요청은 이미 다르게 응답되었습니다."/>
 		<text name="npc_dialog_refused_relationship" text="이 이웃은 아직 당신을 충분히 알지 못합니다."/>
