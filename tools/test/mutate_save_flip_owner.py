@@ -19,9 +19,10 @@ M = [
  ("base return value dropped", "    if not ok then error(result, 0) end\r\n    return result", "    if not ok then error(result, 0) end\r\n    return nil"),
  ("arguments not passed on", "    local ok, result = pcall(superFunc, farmlandManager, ...)\r\n", "    local ok, result = pcall(superFunc, farmlandManager)\r\n"),
  ("unmapped parcel left with the original owner", "        borrowed[farmlandId] = mapping[farmlandId]   -- nil is kept: an unmapped parcel is put back unmapped\r\n", "        borrowed[farmlandId] = mapping[farmlandId] or original\r\n"),
+ ("restore back in the appended save function", "    -- No flip restore here. This function is appended", "    pcall(function() self:restoreAllOwnershipFlips() end)\r\n    -- No flip restore here. This function is appended"),
  ("publishes through setLandOwnership", "        mapping[farmlandId] = original\r\n    end\r\n    -- Lua 5.1", "        farmlandManager:setLandOwnership(farmlandId, original)\r\n    end\r\n    -- Lua 5.1"),
 ]
-orig = SRC.read_text(newline="") if False else open(SRC, newline="").read()
+orig = open(SRC, newline="").read()
 bad = 0
 for name, a, b in M:
     n = orig.count(a)

@@ -799,6 +799,8 @@ if FarmlandManager and FarmlandManager.saveToXMLFile then
             return superFunc(farmlandManager, ...)
         end
     )
+else
+    print("[NPC Favor] WARNING: FarmlandManager.saveToXMLFile not found; a save during a field job can keep the borrowed owner")
 end
 
 -- Hook save — FS25 calls this when the player saves their game

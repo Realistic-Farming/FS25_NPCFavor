@@ -65,6 +65,21 @@ sys:_restoreFarmlandOwnership(11)
 T.eq("C1 job end restores the free parcel", fm:getFarmlandOwner(10), 0)
 T.eq("C2 job end restores the parcel of the other farm", fm:getFarmlandOwner(11), 3)
 
+-- The real save sequence: base writer (through the hook function) first, then this mod's
+-- own appended save function. The appended one must not take the borrowed farm from a
+-- job that is still running, and must not change the file that was already written.
+local seqSys = newSys()
+seqSys:_flipFarmlandOwnership(10, 1)
+file = nil
+seqSys:writeFarmlandWithOriginalOwners(fm, baseSave, "farmland.xml")
+local seqFile10 = file[10]
+seqSys:saveToXMLFile({})
+T.eq("B9 the file written in the real save order holds the original owner", seqFile10, 0)
+T.eq("B10 the appended save function leaves the running job its borrowed farm", fm:getFarmlandOwner(10), 1)
+T.eq("B11 and keeps the flip record for the job end", seqSys._ownershipFlips[10], 0)
+seqSys:_restoreFarmlandOwnership(10)
+T.eq("B12 the job end restores the owner", fm:getFarmlandOwner(10), 0)
+
 -- No flips: the base write is called and nothing is changed.
 file = nil
 sys:writeFarmlandWithOriginalOwners(fm, baseSave, "x")

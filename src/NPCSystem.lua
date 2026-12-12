@@ -3391,7 +3391,7 @@ function NPCSystem:_restoreNPCFieldOwnership(npc)
     end
 end
 
---- Restore ALL flipped farmlands (before every save, and on shutdown), so no
+--- Restore ALL flipped farmlands (town teardown and mission delete), so no
 -- temporary ownership ever persists.
 function NPCSystem:restoreAllOwnershipFlips()
     if not self._ownershipFlips or not g_farmlandManager then return end
@@ -6478,10 +6478,11 @@ local function writeOpaqueRowXML(xmlFile, key, raw)
 end
 
 function NPCSystem:saveToXMLFile(missionInfo)
-    -- Safeguard: restore any temporary field-ownership flips BEFORE saving so a
-    -- borrowed farmland can never persist to disk (see startNPCFieldWorkOwned).
-    pcall(function() self:restoreAllOwnershipFlips() end)
-
+    -- No flip restore here. This function is appended to the base save, which has
+    -- already written farmland.xml, so a restore here cannot change the file and
+    -- would only take the borrowed farm from a job that is still running. The file
+    -- is kept clean by writeFarmlandWithOriginalOwners (hooked in main.lua); the
+    -- flips are restored at job end, on town teardown and on mission delete.
     local ok, err = pcall(function()
         self:_doSaveToXMLFile(missionInfo)
     end)
