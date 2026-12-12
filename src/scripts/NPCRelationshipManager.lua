@@ -493,9 +493,21 @@ function NPCRelationshipManager:setRelationshipDirect(npcId, delta)
     return true, newValue
 end
 
+--- The day key of the daily caps (one interaction, a few gifts per NPC per day).
+-- It is the GAME day (environment.currentDay), so a cap resets when the in-game day
+-- rolls over at any game speed. g_currentMission.time is session-runtime
+-- milliseconds, not game time: keyed on it a "day" was 24 real hours of play.
+-- With no environment yet the day stays 1 (the caps hold), never a runtime value.
+function NPCRelationshipManager:getCapDay()
+    if TimeHelper and TimeHelper.getGameDay then
+        return TimeHelper.getGameDay()
+    end
+    local env = g_currentMission and g_currentMission.environment
+    return (env and env.currentDay) or 1
+end
+
 function NPCRelationshipManager:canApplyRelationshipChange(npcId, reason, change)
-    local currentTime = g_currentMission.time
-    local day = math.floor(currentTime / (24 * 60 * 60 * 1000))
+    local day = self:getCapDay()
     
     -- Initialize trackers for this NPC if needed
     if not self.dailyInteractionTracker[npcId] then
@@ -834,6 +846,12 @@ end
 
 
 function NPCRelationshipManager:giveGiftToNPC(npcId, giftType, giftValue)
+    -- Enable Gifts (admin setting): off means no gift is taken. Nothing changes and
+    -- nothing is charged (the caller deducts money only after a true return).
+    local settings = self.npcSystem and self.npcSystem.settings
+    if settings ~= nil and settings.enableGifts == false then
+        return false
+    end
     local npc = self:getNPCById(npcId)
     if not npc then
         return false
@@ -844,8 +862,7 @@ function NPCRelationshipManager:giveGiftToNPC(npcId, giftType, giftValue)
     end
 
     -- Check daily gift limit
-    local currentTime = g_currentMission.time
-    local day = math.floor(currentTime / (24 * 60 * 60 * 1000))
+    local day = self:getCapDay()
     
     if not self.giftTracker[npcId] then
         self.giftTracker[npcId] = {day = day, count = 0}
