@@ -846,6 +846,12 @@ end
 
 
 function NPCRelationshipManager:giveGiftToNPC(npcId, giftType, giftValue)
+    -- Enable Gifts (admin setting): off means no gift is taken. Nothing changes and
+    -- nothing is charged (the caller deducts money only after a true return).
+    local settings = self.npcSystem and self.npcSystem.settings
+    if settings ~= nil and settings.enableGifts == false then
+        return false
+    end
     local npc = self:getNPCById(npcId)
     if not npc then
         return false
