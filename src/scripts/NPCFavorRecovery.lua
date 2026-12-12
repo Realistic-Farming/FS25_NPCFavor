@@ -724,7 +724,7 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
 
     local reward
     if favorType then
-        reward = favorType.reward
+        reward = NPCFavorSystem.copyReward(favorType.reward)
     elseif type(saved.reward) == "table" then
         reward = saved.reward
     else
