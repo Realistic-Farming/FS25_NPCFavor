@@ -194,3 +194,8 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] `NPCSystem:writeFarmlandWithOriginalOwners`, hooked on `FarmlandManager.saveToXMLFile` in `main.lua`; `NPCSystem:saveToXMLFile` no longer restores the flips after the base write. 1841 offline assertions pass, a 14 mutant battery is all killed, one in-game A/B.
 - [~] Owed: a full tractor job through a save, multiplayer, and a reload of the written file.
 - [ ] Known gap: a save already written with a leaked owner stays wrong; nothing repairs it on load.
+
+## 2026-12-13: resume then complete with no step done (#153)
+
+- [x] `NPCFavorRecovery.lua`: a resumed row with a step list is no longer stamped legacy; recovery Complete checks `completionEligible`; `NPCFavorSystem.lua`: the loan principal is repaid only when `loanAmountDeducted` is true. Bar `NPC-TR1-resume_complete_entry_point_test.lua`, battery `mutate_npc_tr1_resume_complete.py`.
+- [~] In game (owed): single player, accept a loan favour, `npcReset`, Resume then Complete.
