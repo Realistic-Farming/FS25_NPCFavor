@@ -1143,10 +1143,17 @@ function NPCFavorSystem:resumeRecoveryRecord(favor, targetFarmId)
         return false
     end
     local now = nowMs()
+    -- Only a row whose acceptance or steps cannot be proven keeps the legacy
+    -- path. A row paused for another reason (a person who went waiting) with a
+    -- real step list resumes as ordinary work: its steps still decide completion.
+    local stepsKnown = type(favor.steps) == "table" and #favor.steps > 0
+    local legacyRow = favor.recoveryReason == NPCFavorRecovery.REASON_LEGACY_ACCEPTANCE_UNKNOWN
+        or not stepsKnown
+        or favor.originalOwnerFarmId == nil or favor.originalOwnerFarmId ~= targetFarmId
     favor.status = (favor.originalStatus == "in_progress") and "in_progress" or "active"
     favor.ownerFarmId = targetFarmId
     favor.ownerFarmIdPresent = true
-    favor.recoveredFromLegacy = true
+    favor.recoveredFromLegacy = legacyRow
     favor.recoveryReason = nil
     favor.resumable = nil
     favor.originalStatus = nil
@@ -1495,7 +1502,31 @@ function NPCFavorSystem:serverRecoveryCommand(actor, cmd)
         end
         local ok
         if op == NPCFavorRecovery.OP_COMPLETE then
+            -- A recovered row completes by the same rule as ordinary work: every
+            -- step done. Only a row with no step list at all has nothing to check.
+            local markedStep, clearedConfirmation = nil, false
+            if type(record.steps) == "table" and #record.steps > 0 then
+                local eligible, step = NPCPersonDialog.completionEligible(record)
+                local allDone = true
+                for _, s in ipairs(record.steps) do
+                    if type(s) == "table" and not s.completed then allDone = false break end
+                end
+                if not eligible and not allDone then
+                    return reply(NPCFavorRecovery.RESULT_REFUSED, "npc_dialog_refused_not_ready")
+                end
+                if record.awaitingConfirmation == true then
+                    record.awaitingConfirmation = false
+                    clearedConfirmation = true
+                elseif step ~= nil then
+                    step.completed = true
+                    markedStep = step
+                end
+            end
             ok = self:completeFavor(record.id)
+            if not ok then
+                if clearedConfirmation then record.awaitingConfirmation = true end
+                if markedStep ~= nil then markedStep.completed = false end
+            end
             key = "npc_recovery_ok_completed"
         else
             ok = self:abandonFavor(record.id)

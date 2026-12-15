@@ -212,3 +212,8 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 - [x] A save written while a neighbour works a field with the real AI job used to write the player's farm as that parcel's owner into `farmland.xml` (the restore ran after the base game wrote the file). The file is now written with the original owner, and the running job keeps its borrowed farm until it ends.
 - [x] In game on latest development against this branch: the written file holds the original owner (development: the borrowed one), and the owner in memory after the save is the borrowed farm while the job runs.
 - [~] Not proved: a full job with a tractor, multiplayer, a reload of the saved file, and saves already written with a leaked owner.
+
+## 2026-12-13: a resumed favour needs its steps, and a loan never lent is not repaid (#153)
+
+- [x] A favour paused because its person went waiting (for example after `npcReset`) and then resumed by its owner could be completed at once from the F6 dialog with no step done, and a loan favour paid back the 5,000 it never lent. Resume now keeps ordinary work ordinary, Complete from the recovery path needs the same step check as the dialog, and the loan principal is repaid only when it was lent.
+- [~] In game: owed until the A/B on latest development is posted on the pull request.
