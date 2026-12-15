@@ -591,7 +591,7 @@ end)()
     T.eq("B3 LET_GO refuses built-in work", go.result .. "/" .. go.messageKey .. "/" .. builtIn.status, RV.RESULT_REFUSED .. "/npc_recovery_refused_operation/paused_recovery")
     server:setPersonLive(bea, true)
     local res = command(A, RV.OP_RESUME, builtIn)
-    T.eq("B4 built-in Resume still goes through F148 (recovered from legacy)", res.messageKey .. "/" .. tostring(builtIn.recoveredFromLegacy), "npc_recovery_ok_resumed/true")
+    T.eq("B4 built-in Resume still goes through F148 (steps known: resumes as ordinary work, not legacy)", res.messageKey .. "/" .. tostring(builtIn.recoveredFromLegacy), "npc_recovery_ok_resumed/false")
 end)()
 
 -- =========================================================

@@ -1320,7 +1320,10 @@ function NPCFavorSystem:applyFavorRewards(favor)
         -- Return the loan principal to the owning farm when a loan favor completes
         -- (the NPC pays you back). Guarded by repaymentCollected so a reconnect or a
         -- double-complete cannot collect it twice. Replaces the old inline dialog payout.
-        if not contributed and favor.type == "loan_money" and not favor.repaymentCollected then
+        -- Only a loan that was actually lent (loanAmountDeducted) is repaid; a loan
+        -- never debited has nothing to give back.
+        if not contributed and favor.type == "loan_money" and not favor.repaymentCollected
+            and favor.taskData and favor.taskData.loanAmountDeducted == true then
             local loanAmount = (favor.taskData and favor.taskData.loanAmount) or 5000
             g_currentMission:addMoney(loanAmount, farmId, MoneyType.OTHER, true)
             favor.repaymentCollected = true

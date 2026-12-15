@@ -10,6 +10,8 @@ This TODO reflects the **honest current state** of the mod. The "Done" block bel
 ## Recently merged
 
 - **2026-12-12** Max Active Favors and Allow Multiple Favors are enforced on the host when a favor is accepted (NPC-E6). The default is 20 (the setting's top), so play does not change until a player lowers it. In-game owed: set Max Active Favors to 1, accept one favor, then try to accept a second from another neighbour; the host refuses with "You already have as many active favors as the settings allow."
+
+- **2026-12-12** Daily interaction and gift caps follow the game day, not 24 real hours of session runtime (NPC-T7). In-game owed: give a gift to a neighbour until refused, sleep to the next day, gift again and it is accepted; before this it stayed refused until a reload.
 - **2026-12-12** A favor owns a copy of its reward (NPC-E1). In-game owed: offer help to two neighbours for the same favor type; each favor shows one 15 percent bonus, and an ordinary favor of that type afterwards pays the base reward.
 - **2026-11-15** Favor pop-ups reach the owning farm's players. In-game owed: on a dedicated server, one player accepts a favor; that player and a second player of the same farm both see "Favor accepted", then the green "Step N done" when the first walks to a spot and "Done" at the end; a player of another farm sees none of these.
 - **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): a neighbour who holds two pending offers no longer refuses both. In-game owed: with one neighbour holding two pending offers, accept the second one listed, then the first; each accepts without "That offer changed".
@@ -195,3 +197,8 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] `NPCSystem:writeFarmlandWithOriginalOwners`, hooked on `FarmlandManager.saveToXMLFile` in `main.lua`; `NPCSystem:saveToXMLFile` no longer restores the flips after the base write. 1841 offline assertions pass, a 14 mutant battery is all killed, one in-game A/B.
 - [~] Owed: a full tractor job through a save, multiplayer, and a reload of the written file.
 - [ ] Known gap: a save already written with a leaked owner stays wrong; nothing repairs it on load.
+
+## 2026-12-13: resume then complete with no step done (#153)
+
+- [x] `NPCFavorRecovery.lua`: a resumed row with a step list is no longer stamped legacy; recovery Complete checks `completionEligible`; `NPCFavorSystem.lua`: the loan principal is repaid only when `loanAmountDeducted` is true. Bar `NPC-TR1-resume_complete_entry_point_test.lua`, battery `mutate_npc_tr1_resume_complete.py`.
+- [~] In game (owed): single player, accept a loan favour, `npcReset`, Resume then Complete.
