@@ -218,3 +218,8 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] A favour paused because its person went waiting (for example after `npcReset`) and then resumed by its owner could be completed at once from the F6 dialog with no step done, and a loan favour paid back the 5,000 it never lent. Resume now keeps ordinary work ordinary, Complete from the recovery path needs the same step check as the dialog, and the loan principal is repaid only when it was lent.
 - [~] In game: owed until the A/B on latest development is posted on the pull request.
+
+## 2026-12-15: daily caps follow the game day (#150)
+
+- [x] Daily interaction and gift caps now key on the game day (TimeHelper.getGameDay and environment.currentDay) instead of session runtime, so a cap resets at the game-day boundary. The TODO line rode in PR #150; this roadmap line is the catch-up.
+- [~] In game: owed. Give a gift until refused, sleep to the next day, gift again and it is accepted.
