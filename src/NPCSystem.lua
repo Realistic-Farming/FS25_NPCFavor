@@ -3128,7 +3128,7 @@ function NPCSystem:onAIJobStopped(job, aiMessage)
                 -- treatment through SF's own public entry with charge = false
                 -- (the NO-MONEY law). Server-side only; neutral when no SF.
                 if g_server ~= nil and NPCTreatment and NPCTreatment.ENABLED then
-                    pcall(function() NPCTreatment:runPendingTreatment(npc) end)
+                    pcall(function() NPCTreatment:runPendingTreatment(npc, self) end)
                 end
                 if self.settings.debugMode then
                     local reason = "?"

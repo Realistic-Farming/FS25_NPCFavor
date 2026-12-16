@@ -178,6 +178,22 @@ T.eq("D2 and the roll was not even asked", rolled, 0)
 MISSIONS = {}
 T.ok("D3 with no contract the roll runs and queues", rollFor(holder()) ~= nil)
 
+-- a treatment queued before a contract appears is re-checked when it runs
+local applied = 0
+g_currentMission.soilFertilityManager = { soilSystem = { applyNamedFungicide = function(_, _, _, _)
+    applied = applied + 1; return true end } }
+local npcRun = holder()
+npcRun._pendingTreat = { fieldId = 11, chemId = "AZOXYSTROBIN" }
+MISSIONS = {}; contract(11, 1)
+T.eq("D4 a treatment queued before a contract appeared is refused when it runs",
+    NPCTreatment:runPendingTreatment(npcRun, sys), false)
+T.eq("D5 and nothing was applied", applied, 0)
+MISSIONS = {}
+npcRun._pendingTreat = { fieldId = 11, chemId = "AZOXYSTROBIN" }
+T.ok("D6 with no contract the queued treatment runs", NPCTreatment:runPendingTreatment(npcRun, sys))
+T.eq("D7 applied once", applied, 1)
+g_currentMission.soilFertilityManager = nil
+
 -- ===== E: the field picker =====
 g_fieldManager = { fields = {
     { posX = 200, posZ = 200, farmland = { id = 11 } },

@@ -59,6 +59,9 @@ MUTATIONS = [
   [('if NPCFarmIdentity.isOrdinaryFarmId(owner) then return A.DENY_PLAYER end',
     'if NPCFarmIdentity.isOrdinaryFarmId(owner) then return A.ALLOW end', 1)],
   "an owned parcel is admitted (control: the existing rule)"),
+ ("M16-run-treatment-not-rechecked", TRT,
+  [('    if npcSystem ~= nil and type(npcSystem.admitFarmlandId) == "function"\n        and npcSystem:admitFarmlandId(pending.fieldId) ~= NPCLandAdmission.ALLOW then', '    if false then', 1)],
+  "a treatment queued before a contract appeared runs anyway"),
 ]
 
 def sha(b): return hashlib.sha256(b).hexdigest()

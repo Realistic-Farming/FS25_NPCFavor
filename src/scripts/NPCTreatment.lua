@@ -196,12 +196,18 @@ end
 --- charge = false (the NO-MONEY law). Never the event wire (it carries no opts).
 ---@param npc table
 ---@return boolean treated
-function NPCTreatment:runPendingTreatment(npc)
+function NPCTreatment:runPendingTreatment(npc, npcSystem)
     if not npc or not npc._pendingTreat then return false end
     local pending = npc._pendingTreat
     npc._pendingTreat = nil
     local soil = self:_soilSystem()
     if not soil or type(soil.applyNamedFungicide) ~= "function" then return false end
+    -- Re-check admission at run time: a contract (or a sale) may have landed on
+    -- the parcel after the breakfast roll queued this treatment.
+    if npcSystem ~= nil and type(npcSystem.admitFarmlandId) == "function"
+        and npcSystem:admitFarmlandId(pending.fieldId) ~= NPCLandAdmission.ALLOW then
+        return false
+    end
     local ok, result = pcall(soil.applyNamedFungicide, soil, pending.fieldId, pending.chemId, { charge = false })
     npc._pendingTreat = nil
     return ok and result ~= false
