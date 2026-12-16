@@ -99,7 +99,7 @@ end
 -- engine can still delete or fail it: status CREATED, PREPARING or RUNNING
 -- (MissionStatus 1 to 3). A FINISHED or DISMISSED mission is done: the engine never
 -- deletes it for ownership, and a contract the player never dismisses must not block a
--- parcel for ever (D4 of the spec). The parcel is the field's parcel (`mission.field.farmland.id`)
+-- parcel for ever (decision D3 on issue 143). The parcel is the field's parcel (`mission.field.farmland.id`)
 -- or, for deadwood, tree transport and rock missions that carry no field, `mission.farmlandId`.
 -- (In the engine a field's id is its parcel id, so mission:getFarmlandId() would give the same
 -- parcel; the mod reads the field's parcel directly.) This is the single local read of "who holds
