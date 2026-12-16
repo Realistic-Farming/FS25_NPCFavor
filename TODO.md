@@ -9,6 +9,8 @@ This TODO reflects the **honest current state** of the mod. The "Done" block bel
 
 ## Recently merged
 
+- **2026-12-12** Max Active Favors and Allow Multiple Favors are enforced on the host when a favor is accepted (NPC-E6). The default is 20 (the setting's top), so play does not change until a player lowers it. In-game owed: set Max Active Favors to 1, accept one favor, then try to accept a second from another neighbour; the host refuses with "You already have as many active favors as the settings allow."
+
 - **2026-12-12** Daily interaction and gift caps follow the game day, not 24 real hours of session runtime (NPC-T7). In-game owed: give a gift to a neighbour until refused, sleep to the next day, gift again and it is accepted; before this it stayed refused until a reload.
 - **2026-12-12** A favor owns a copy of its reward (NPC-E1). In-game owed: offer help to two neighbours for the same favor type; each favor shows one 15 percent bonus, and an ordinary favor of that type afterwards pays the base reward.
 - **2026-11-15** Favor pop-ups reach the owning farm's players. In-game owed: on a dedicated server, one player accepts a favor; that player and a second player of the same farm both see "Favor accepted", then the green "Step N done" when the first walks to a spot and "Done" at the end; a player of another farm sees none of these.

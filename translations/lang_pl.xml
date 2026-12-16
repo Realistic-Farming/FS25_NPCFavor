@@ -445,6 +445,7 @@
 		<text name="npc_dialog_refused_person" text="Tego sąsiada nie ma tu, by z nim porozmawiać."/>
 		<text name="npc_dialog_refused_far" text="Jesteś za daleko, by to zrobić."/>
 		<text name="npc_dialog_refused_farm" text="Musisz być na farmie, by to zrobić."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Ta oferta się zmieniła. Pozwól, że spojrzę jeszcze raz."/>
 		<text name="npc_dialog_refused_request_reuse" text="Na tę prośbę udzielono już innej odpowiedzi."/>
 		<text name="npc_dialog_refused_relationship" text="Ten sąsiad jeszcze nie zna cię wystarczająco dobrze."/>

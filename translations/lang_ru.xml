@@ -445,6 +445,7 @@
 		<text name="npc_dialog_refused_person" text="Этого соседа здесь нет, поговорить не с кем."/>
 		<text name="npc_dialog_refused_far" text="Вы слишком далеко для этого."/>
 		<text name="npc_dialog_refused_farm" text="Для этого нужно быть на ферме."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Это предложение изменилось. Дайте взглянуть ещё раз."/>
 		<text name="npc_dialog_refused_request_reuse" text="На этот запрос уже был дан другой ответ."/>
 		<text name="npc_dialog_refused_relationship" text="Этот сосед пока недостаточно хорошо вас знает."/>

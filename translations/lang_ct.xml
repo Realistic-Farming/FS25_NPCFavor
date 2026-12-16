@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="那位鄰居不在這裡，無法交談。"/>
 		<text name="npc_dialog_refused_far" text="你離得太遠，無法這麼做。"/>
 		<text name="npc_dialog_refused_farm" text="你必須在農場上才能這麼做。"/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="那個提議已經改變。讓我再看一次。"/>
 		<text name="npc_dialog_refused_request_reuse" text="那個請求已經有不同的答覆。"/>
 		<text name="npc_dialog_refused_relationship" text="這位鄰居還不夠了解你。"/>

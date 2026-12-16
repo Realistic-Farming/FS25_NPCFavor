@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Die buur is er niet om mee te praten."/>
 		<text name="npc_dialog_refused_far" text="Je bent te ver weg om dat te doen."/>
 		<text name="npc_dialog_refused_farm" text="Je moet op een boerderij zijn om dat te doen."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Dat aanbod is veranderd. Laat me nog eens kijken."/>
 		<text name="npc_dialog_refused_request_reuse" text="Dat verzoek is al anders beantwoord."/>
 		<text name="npc_dialog_refused_relationship" text="Deze buur kent je nog niet goed genoeg."/>

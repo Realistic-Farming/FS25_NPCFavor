@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="O komşu konuşmak için burada değil."/>
 		<text name="npc_dialog_refused_far" text="Bunun için çok uzaktasın."/>
 		<text name="npc_dialog_refused_farm" text="Bunun için bir çiftlikte olman gerekiyor."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Bu teklif değişti. Tekrar bakayım."/>
 		<text name="npc_dialog_refused_request_reuse" text="Bu isteğe zaten farklı bir yanıt verildi."/>
 		<text name="npc_dialog_refused_relationship" text="Bu komşu seni henüz yeterince tanımıyor."/>

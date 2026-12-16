@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Người hàng xóm đó không có ở đây để nói chuyện."/>
 		<text name="npc_dialog_refused_far" text="Bạn ở quá xa để làm việc đó."/>
 		<text name="npc_dialog_refused_farm" text="Bạn cần ở trong một nông trại để làm việc đó."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Lời đề nghị đó đã thay đổi. Để tôi xem lại."/>
 		<text name="npc_dialog_refused_request_reuse" text="Yêu cầu đó đã được trả lời theo cách khác."/>
 		<text name="npc_dialog_refused_relationship" text="Người hàng xóm này chưa đủ quen biết bạn."/>

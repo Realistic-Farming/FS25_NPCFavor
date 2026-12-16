@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="その近所の人は今ここにいないので話せません。"/>
 		<text name="npc_dialog_refused_far" text="それをするには遠すぎます。"/>
 		<text name="npc_dialog_refused_farm" text="それをするには農場にいる必要があります。"/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="その申し出は変わりました。もう一度確認します。"/>
 		<text name="npc_dialog_refused_request_reuse" text="その要求にはすでに別の回答がされています。"/>
 		<text name="npc_dialog_refused_relationship" text="この近所の人はまだあなたをよく知りません。"/>

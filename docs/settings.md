@@ -44,7 +44,7 @@ All settings are persisted per-savegame and validated on load. Numeric values ar
 | NPC Drive Vehicles | `npcDriveVehicles` | bool | `true` | -- | Allow NPCs to operate vehicles |
 | NPC Vehicle Mode | `npcVehicleMode` | string | `"hybrid"` | `"hybrid"`, `"realistic"`, `"visual"` | Vehicle behavior: hybrid (static prop, real when working), realistic (always real), visual (props only) |
 | Allow Multiple Favors | `allowMultipleFavors` | bool | `true` | -- | Allow the player to have more than one active favor at a time |
-| Max Active Favors | `maxActiveFavors` | int | `5` | 1 -- 20 | Maximum number of simultaneously active favors |
+| Max Active Favors | `maxActiveFavors` | int | `20` | 1 -- 20 | Maximum number of simultaneously active favors |
 | Favor Time Limit | `favorTimeLimit` | bool | `true` | -- | Enforce a time limit on completing favors |
 | Relationship Decay | `relationshipDecay` | bool | `false` | -- | Enable gradual loss of relationship over time if not maintained |
 | Decay Rate | `decayRate` | float | `1.0` | 0 -- 10 | Speed multiplier for relationship decay (only applies when decay is enabled) |

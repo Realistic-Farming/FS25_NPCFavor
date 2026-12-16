@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Az a szomszéd nincs itt, hogy beszélhess vele."/>
 		<text name="npc_dialog_refused_far" text="Túl messze vagy ehhez."/>
 		<text name="npc_dialog_refused_farm" text="Ehhez egy farmon kell lenned."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Ez az ajánlat megváltozott. Hadd nézzem meg újra."/>
 		<text name="npc_dialog_refused_request_reuse" text="Erre a kérésre már más választ adtunk."/>
 		<text name="npc_dialog_refused_relationship" text="Ez a szomszéd még nem ismer eléggé."/>

@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Acel vecin nu este aici ca să vorbești cu el."/>
 		<text name="npc_dialog_refused_far" text="Ești prea departe pentru asta."/>
 		<text name="npc_dialog_refused_farm" text="Trebuie să fii la o fermă pentru asta."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Oferta aceea s-a schimbat. Lasă-mă să mă uit din nou."/>
 		<text name="npc_dialog_refused_request_reuse" text="Cererea aceea a primit deja alt răspuns."/>
 		<text name="npc_dialog_refused_relationship" text="Acest vecin nu te cunoaște încă destul de bine."/>
