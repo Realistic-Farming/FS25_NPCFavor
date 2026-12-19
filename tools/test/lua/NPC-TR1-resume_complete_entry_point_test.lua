@@ -40,7 +40,7 @@ local function newLoan(deducted, step1Done, extra)
         rewardPaid = false, rewardPaidPresent = true, repaymentCollected = false, repaymentCollectedPresent = true,
         loanAmountPresent = true, loanAmountDeductedPresent = true,
         reward = {relationship = 25, money = 1500, xp = 0}, penalty = {relationship = -25},
-        taskData = {loanAmount = 5000, loanAmountDeducted = deducted},
+        taskData = {loanAmount = 5000, loanAmountDeducted = deducted, loanHandoverTime = 0, loanDueTime = 1000},
         steps = {{id = 1, description = "Hand over", completed = step1Done, location = {x = 900, y = 0, z = 900}},
                  {id = 2, description = "Collect", completed = false, isLoanRepayStep = true, location = {x = 900, y = 0, z = 900}}},
         recordRevision = 0}
@@ -118,7 +118,7 @@ sys:assignRecoveryToken(never)
 moneyCalls = {}
 local nOk = cmd(never, NPCFavorRecovery.OP_COMPLETE)
 T.eq("TR1 E1: the step check passes (repay step open, prior done)", nOk and nOk.result, NPCFavorRecovery.RESULT_OK)
-T.eq("TR1 E2: only the reward is paid; the 5000 never lent is not repaid", credited(), 1500)
+T.eq("TR1 E2: nothing is paid for a loan never lent (no principal, no interest; #149)", credited(), 0)
 T.eq("TR1 E3: repayment stays uncollected", never.repaymentCollected, false)
 
 -- F. No loan debit fact at all (nil taskData flag): no principal.
@@ -127,7 +127,7 @@ nofact.taskData.loanAmountDeducted = nil
 sys:assignRecoveryToken(nofact)
 moneyCalls = {}
 sys:completeFavor(nofact.id)
-T.eq("TR1 F1: unknown debit state repays nothing", credited(), 1500)
+T.eq("TR1 F1: unknown debit state repays nothing and pays no interest (#149)", credited(), 0)
 
 -- G. Old-save rows whose acceptance is unknown stay on the legacy path.
 local unknown = newLoan(true, false, {status = "active"})

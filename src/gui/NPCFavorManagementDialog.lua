@@ -970,6 +970,9 @@ function NPCFavorManagementDialog:favorObjectiveText(favor, npcName)
     elseif favor.isLoanRepayStep == true and favor.loanAmountPresent == true then
         text = text .. "  |  " .. string.format(getModText("npc_mgmt_view_step_repay", "repay $%d"),
             tonumber(favor.loanAmount) or 0)
+        if (tonumber(favor.loanDueDay) or -1) >= 0 then
+            text = text .. "  |  " .. string.format(getModText("npc_mgmt_view_step_due", "due day %d"), favor.loanDueDay)
+        end
     elseif favor.isDialogStep == true then
         text = text .. "  |  " .. string.format(getModText("npc_mgmt_view_step_talk", "talk to %s"), npcName)
     end

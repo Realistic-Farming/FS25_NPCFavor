@@ -448,6 +448,10 @@
 		<text name="npc_dialog_refused_far" text="Du er for langt unna til det."/>
 		<text name="npc_dialog_refused_farm" text="Du må være på en gård for å gjøre det."/>
 		<text name="npc_dialog_refused_stale" text="Det tilbudet endret seg. La meg se igjen."/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
+		<text name="npc_mgmt_view_step_due" text="due day %d"/>
 		<text name="npc_dialog_refused_request_reuse" text="Den forespørselen er allerede besvart annerledes."/>
 		<text name="npc_dialog_refused_relationship" text="Denne naboen kjenner deg ikke godt nok ennå."/>
 		<text name="npc_dialog_refused_not_ready" text="Den jobben er ikke klar til å avsluttes ennå."/>

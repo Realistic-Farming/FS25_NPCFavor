@@ -448,6 +448,10 @@
 		<text name="npc_dialog_refused_far" text="Olet liian kaukana tehdäksesi tuon."/>
 		<text name="npc_dialog_refused_farm" text="Sinun täytyy olla tilalla tehdäksesi tuon."/>
 		<text name="npc_dialog_refused_stale" text="Tuo tarjous muuttui. Anna kun katson uudestaan."/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
+		<text name="npc_mgmt_view_step_due" text="due day %d"/>
 		<text name="npc_dialog_refused_request_reuse" text="Tuohon pyyntöön on jo vastattu toisin."/>
 		<text name="npc_dialog_refused_relationship" text="Tämä naapuri ei tunne sinua vielä tarpeeksi hyvin."/>
 		<text name="npc_dialog_refused_not_ready" text="Tuota työtä ei voi vielä päättää."/>

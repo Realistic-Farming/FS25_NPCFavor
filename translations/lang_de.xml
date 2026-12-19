@@ -446,6 +446,10 @@
 		<text name="npc_dialog_refused_far" text="Du bist zu weit weg dafür."/>
 		<text name="npc_dialog_refused_farm" text="Dafür musst du auf einem Hof sein."/>
 		<text name="npc_dialog_refused_stale" text="Dieses Angebot hat sich geändert. Lass mich noch einmal nachsehen."/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
+		<text name="npc_mgmt_view_step_due" text="due day %d"/>
 		<text name="npc_dialog_refused_request_reuse" text="Diese Anfrage wurde bereits anders beantwortet."/>
 		<text name="npc_dialog_refused_relationship" text="Dieser Nachbar kennt dich noch nicht gut genug."/>
 		<text name="npc_dialog_refused_not_ready" text="Diese Arbeit kann noch nicht abgeschlossen werden."/>

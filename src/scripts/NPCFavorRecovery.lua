@@ -141,6 +141,33 @@ function NPCFavorSystem:noteAssignedFavorId(id)
     end
 end
 
+--- NPCFavor #149: the loan cooldowns as a saveable list of whole-ms end times.
+function NPCFavorSystem:exportLoanCooldowns()
+    local list = {}
+    local now = nowMs()
+    for key, untilTime in pairs(self.loanCooldowns or {}) do
+        local farmId, npcId = tostring(key):match("^(%d+):(%d+)$")
+        if farmId ~= nil and isFiniteNumber(untilTime) and untilTime > now then
+            list[#list + 1] = { farmId = tonumber(farmId), npcId = tonumber(npcId), untilTime = math.floor(untilTime) }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.farmId ~= b.farmId then return a.farmId < b.farmId end
+        return a.npcId < b.npcId
+    end)
+    return list
+end
+
+function NPCFavorSystem:importLoanCooldowns(list)
+    self.loanCooldowns = {}
+    if type(list) ~= "table" then return end
+    for _, e in ipairs(list) do
+        if type(e) == "table" and isFiniteNumber(e.farmId) and isFiniteNumber(e.npcId) and isFiniteNumber(e.untilTime) then
+            self.loanCooldowns[NPCFavorSystem.loanCooldownKey(e.farmId, e.npcId)] = e.untilTime
+        end
+    end
+end
+
 function NPCFavorSystem:getFavorTypeById(typeId)
     if typeId == nil then return nil end
     for _, ft in ipairs(self.favorTypes or {}) do
@@ -328,6 +355,7 @@ function NPCFavorSystem:installFavorSnapshot(staging)
 
     self.activeFavors = staging.active
     self.recoveryFavors = staging.recovery
+    self:importLoanCooldowns(staging.savedLoanCooldowns)
     self._loadStaging = nil
     self._favorLoadState = NPCFavorRecovery.LOAD_READY
     self:rebuildRecoveryTokens()
@@ -390,6 +418,9 @@ function NPCFavorSystem:exportFavorRecord(favor)
         loanAmountDeducted = td.loanAmountDeducted,
         loanAmountPresent = isFiniteNumber(td.loanAmount),
         loanAmount = td.loanAmount,
+        -- NPCFavor #149: whole-ms game times, written exactly (see writeFavorRecordXML).
+        loanHandoverTime = isFiniteNumber(td.loanHandoverTime) and td.loanHandoverTime or nil,
+        loanDueTime = isFiniteNumber(td.loanDueTime) and td.loanDueTime or nil,
         taskFieldIdPresent = td.fieldId ~= nil,
         taskFieldId = td.fieldId,
 
@@ -735,6 +766,19 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
         }
     end
 
+    -- NPCFavor #149: a loan's money reward is its interest. A loan with a
+    -- saved due time keeps the saved interest; a loan with none (the offer, or
+    -- a save from before the due time existed) takes the interest of the
+    -- current calendar. A loan that is out with no due time is due one term
+    -- after this load (ensureLoanTerms, below).
+    if favorType and favorType.id == "loan_money" and type(reward) == "table" then
+        if isFiniteNumber(saved.loanDueTime) and tonumber(saved.rewardMoney) ~= nil then
+            reward.money = tonumber(saved.rewardMoney)
+        elseif loanAmountValue ~= nil then
+            reward.money = NPCFavorSystem.loanInterest(loanAmountValue)
+        end
+    end
+
     local record = {
         id = nil,
         npcId = saved.npcId or 0,
@@ -764,6 +808,8 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
         taskData = {
             loanAmount = loanAmountValue,
             loanAmountDeducted = deductedValue,
+            loanHandoverTime = isFiniteNumber(saved.loanHandoverTime) and saved.loanHandoverTime or nil,
+            loanDueTime = isFiniteNumber(saved.loanDueTime) and saved.loanDueTime or nil,
             fieldId = fieldId,
         },
         taskFieldIdRaw = (fieldPresent and fieldId == nil) and saved.taskFieldId or nil,
@@ -797,6 +843,7 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
         steps = steps,
         f148Schema = NPCFavorRecovery.SCHEMA,
     }
+    NPCFavorSystem.ensureLoanTerms(record, nowMs())
     return record
 end
 

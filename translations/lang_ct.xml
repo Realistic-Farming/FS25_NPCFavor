@@ -448,6 +448,10 @@
 		<text name="npc_dialog_refused_far" text="你離得太遠，無法這麼做。"/>
 		<text name="npc_dialog_refused_farm" text="你必須在農場上才能這麼做。"/>
 		<text name="npc_dialog_refused_stale" text="那個提議已經改變。讓我再看一次。"/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
+		<text name="npc_mgmt_view_step_due" text="due day %d"/>
 		<text name="npc_dialog_refused_request_reuse" text="那個請求已經有不同的答覆。"/>
 		<text name="npc_dialog_refused_relationship" text="這位鄰居還不夠了解你。"/>
 		<text name="npc_dialog_refused_not_ready" text="那項工作還不能結束。"/>

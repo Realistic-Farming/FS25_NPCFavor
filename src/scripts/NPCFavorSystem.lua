@@ -177,6 +177,10 @@ function NPCFavorSystem.new(npcSystem)
     -- Active favors
     self.activeFavors = {} -- Ordinary pending / active / in_progress jobs
 
+    -- NPCFavor #149: (farm, neighbour) -> game time before which the farm may
+    -- not take another loan from that neighbour. Saved with the favors.
+    self.loanCooldowns = {}
+
     -- Player's favor history
     self.completedFavors = {}
     self.failedFavors = {}
@@ -695,6 +699,91 @@ function NPCFavorSystem.copyReward(reward)
     return copy
 end
 
+-- =========================================================
+-- Loan terms (NPCFavor #149, decided 2026-12-15 as R-178 and R-179)
+-- =========================================================
+-- The "Loan me some money" favour is a loan: a 7 game day term counted from
+-- the handover, interest at the USDA Farm Service Agency direct Farm Operating
+-- rate for November 2026 (5.625 percent a year; fsa.usda.gov, "USDA Announces
+-- November 2026 Lending Rates for Agricultural Producers", 11-02-2026), and a
+-- debt the neighbour fails to pay is repaid or forgiven, never the player's loss.
+NPCFavorSystem.LOAN_TERM_DAYS = 7
+NPCFavorSystem.LOAN_ANNUAL_RATE = 0.05625
+NPCFavorSystem.LOAN_PERIODS_PER_YEAR = 12
+NPCFavorSystem.LOAN_DAY_MS = 24 * 60 * 60 * 1000
+
+--- Game days in one period (month) of the running calendar, never below 1.
+function NPCFavorSystem.loanDaysPerPeriod()
+    local env = g_currentMission and g_currentMission.environment
+    local dpp = env and tonumber(env.daysPerPeriod) or 1
+    if dpp ~= dpp or dpp < 1 then dpp = 1 end
+    return dpp
+end
+
+function NPCFavorSystem.loanTermMs()
+    return NPCFavorSystem.LOAN_TERM_DAYS * NPCFavorSystem.LOAN_DAY_MS
+end
+
+--- One period of game time, in ms: the cooldown and the grace after the due time.
+function NPCFavorSystem.loanPeriodMs()
+    return NPCFavorSystem.loanDaysPerPeriod() * NPCFavorSystem.LOAN_DAY_MS
+end
+
+--- Interest on a loan held for the term: principal x rate x periods / 12,
+--- where the term is LOAN_TERM_DAYS / daysPerPeriod periods. Rounded to whole
+--- money units (the game shows whole units).
+function NPCFavorSystem.loanInterest(principal, daysPerPeriod)
+    local amount = tonumber(principal)
+    if amount == nil or amount ~= amount or amount <= 0 then return 0 end
+    local dpp = tonumber(daysPerPeriod) or NPCFavorSystem.loanDaysPerPeriod()
+    if dpp ~= dpp or dpp < 1 then dpp = 1 end
+    local periods = NPCFavorSystem.LOAN_TERM_DAYS / dpp
+    return math.floor(amount * NPCFavorSystem.LOAN_ANNUAL_RATE * periods
+        / NPCFavorSystem.LOAN_PERIODS_PER_YEAR + 0.5)
+end
+
+function NPCFavorSystem.isLoanFavor(favor)
+    return type(favor) == "table" and favor.type == "loan_money"
+end
+
+--- True once the money has left the farm for this loan and has not come back.
+--- A loan with an outcome (repaid on expiry, forgiven) is settled and not out.
+function NPCFavorSystem.loanIsOut(favor)
+    return NPCFavorSystem.isLoanFavor(favor) and favor.repaymentCollected ~= true
+        and favor.loanOutcome == nil
+        and type(favor.taskData) == "table" and favor.taskData.loanAmountDeducted == true
+end
+
+--- A loan that is out but has no due time (a save from before the due time
+--- existed) is due one term after now. Idempotent.
+function NPCFavorSystem.ensureLoanTerms(favor, now)
+    if not NPCFavorSystem.loanIsOut(favor) then return end
+    local td = favor.taskData
+    if type(td.loanDueTime) ~= "number" or td.loanDueTime ~= td.loanDueTime then
+        local t = now or TimeHelper.getGameTimeMs()
+        td.loanHandoverTime = t
+        td.loanDueTime = t + NPCFavorSystem.loanTermMs()
+        favor.reward = favor.reward or {}
+        favor.reward.money = NPCFavorSystem.loanInterest(td.loanAmount)
+    end
+end
+
+--- True when the repayment of a loan that is out cannot be collected yet.
+function NPCFavorSystem.loanCollectionRefused(favor, now)
+    if not NPCFavorSystem.loanIsOut(favor) then return false end
+    local t = now or TimeHelper.getGameTimeMs()
+    NPCFavorSystem.ensureLoanTerms(favor, t)
+    return t < favor.taskData.loanDueTime
+end
+
+--- The game day (an integer) the repayment falls due, or nil when not known.
+function NPCFavorSystem.loanDueDay(favor)
+    if not NPCFavorSystem.loanIsOut(favor) then return nil end
+    local due = favor.taskData.loanDueTime
+    if type(due) ~= "number" or due ~= due then return nil end
+    return math.floor(due / NPCFavorSystem.LOAN_DAY_MS)
+end
+
 function NPCFavorSystem:createFavor(npc, favorTypeId)
     local favorType = nil
     for _, ft in ipairs(self.favorTypes) do
@@ -787,10 +876,64 @@ function NPCFavorSystem:createFavor(npc, favorTypeId)
         favor.loanAmountDeductedPresent = (type(favor.taskData.loanAmountDeducted) == "boolean")
     end
 
+    -- A loan pays interest, not the flat reward of the favor type: the offer
+    -- shows the interest the term earns.
+    if favor.type == "loan_money" and favor.reward ~= nil then
+        favor.reward.money = NPCFavorSystem.loanInterest(favor.taskData.loanAmount)
+    end
+
     return favor
 end
 
+function NPCFavorSystem.loanCooldownKey(farmId, npcId)
+    return tostring(farmId) .. ":" .. tostring(npcId)
+end
+
+--- Why a farm may not take a loan from this neighbour now: "open" (the farm
+--- already has an accepted loan, handed over or not) or "cooldown" (less than
+--- one period since its last loan from this neighbour ended), else nil. The
+--- key is (farm, neighbour): per neighbour alone lets one farm block another,
+--- per farm alone lets a farm hop neighbours.
+function NPCFavorSystem:loanBlockReason(farmId, npcId)
+    if farmId == nil then return nil end
+    for _, list in ipairs({ self.activeFavors or {}, self.recoveryFavors or {} }) do
+        for _, favor in ipairs(list) do
+            if favor.type == "loan_money" and favor.status ~= "pending"
+                and (favor.ownerFarmId == farmId or favor.originalOwnerFarmId == farmId) then
+                return "open"
+            end
+        end
+    end
+    local untilTime = (self.loanCooldowns or {})[NPCFavorSystem.loanCooldownKey(farmId, npcId)]
+    if untilTime ~= nil and TimeHelper.getGameTimeMs() < untilTime then
+        return "cooldown"
+    end
+    return nil
+end
+
+--- A loan that was handed over has ended: the farm waits one period before it
+--- may take another from the same neighbour. Expired entries are dropped.
+function NPCFavorSystem:startLoanCooldown(favor)
+    if not NPCFarmIdentity.isOrdinaryFarmId(favor.ownerFarmId) or favor.npcId == nil then return end
+    local now = TimeHelper.getGameTimeMs()
+    self.loanCooldowns = self.loanCooldowns or {}
+    for key, untilTime in pairs(self.loanCooldowns) do
+        if untilTime <= now then self.loanCooldowns[key] = nil end
+    end
+    self.loanCooldowns[NPCFavorSystem.loanCooldownKey(favor.ownerFarmId, favor.npcId)] =
+        now + NPCFavorSystem.loanPeriodMs()
+    if self.npcSystem ~= nil then self.npcSystem.syncDirty = true end
+end
+
 function NPCFavorSystem:checkFavorRequirements(npc, favorType, actingFarmId)
+    -- One open loan per farm and a one-period cooldown per neighbour. Only a
+    -- request that names its farm can be judged here (offer help); an offer
+    -- made to nobody is judged again when a farm accepts it.
+    if favorType.id == "loan_money" and actingFarmId ~= nil
+        and self:loanBlockReason(actingFarmId, npc.id) ~= nil then
+        return false
+    end
+
     -- Check relationship requirement
     if favorType.requirements.minRelationship and npc.relationship < favorType.requirements.minRelationship then
         return false
@@ -978,6 +1121,20 @@ function NPCFavorSystem:getStepPositions(favor)
     return positions
 end
 
+--- The handover has happened: store its time and the due time, set the
+--- interest the term earns, and move the offer deadline to the due time plus
+--- one period of grace so the loan cannot expire before it can be collected.
+function NPCFavorSystem:stampLoanTerms(favor)
+    local td = favor.taskData
+    local now = TimeHelper.getGameTimeMs()
+    td.loanHandoverTime = now
+    td.loanDueTime = now + NPCFavorSystem.loanTermMs()
+    favor.reward = favor.reward or {}
+    favor.reward.money = NPCFavorSystem.loanInterest(td.loanAmount)
+    favor.expirationGameTime = td.loanDueTime + NPCFavorSystem.loanPeriodMs()
+    favor.timeRemaining = favor.expirationGameTime - now
+end
+
 function NPCFavorSystem:checkFavorProgress(favor, dt)
     if not favor or not self.npcSystem then
         return
@@ -1036,8 +1193,18 @@ function NPCFavorSystem:checkFavorProgress(favor, dt)
                         -- or written back onto the record here.
                         local farmId = favor.ownerFarmId
                         if NPCFarmIdentity.isOrdinaryFarmId(farmId) then
+                            -- #149 D6: the balance is checked again at the handover (it was
+                            -- only checked when the offer was made). A short farm waits;
+                            -- the offer keeps its own deadline and nothing moves.
+                            local farm = NPCFarmIdentity.getLiveFarm(farmId)
+                            if farm == nil or (tonumber(farm.money) or 0) < loanAmount then
+                                return
+                            end
                             g_currentMission:addMoney(-loanAmount, farmId, MoneyType.OTHER, true)
-                            if favor.taskData then favor.taskData.loanAmountDeducted = true end
+                            if favor.taskData then
+                                favor.taskData.loanAmountDeducted = true
+                                self:stampLoanTerms(favor)
+                            end
                         else
                             print(string.format("[NPC Favor] Loan debit skipped: favor %s has no ordinary owner farm (%s)",
                                 tostring(favor.id), tostring(farmId)))
@@ -1119,6 +1286,18 @@ function NPCFavorSystem:completeFavor(favorId)
         return false
     end
 
+    -- #149 D1: the repayment of a loan cannot be collected before its due
+    -- time. The gate sits here so the dialog, the recovery Complete and the
+    -- step loop all obey it; the refusal happens before any status change.
+    if NPCFavorSystem.loanCollectionRefused(favor) then
+        return false
+    end
+    -- A loan already settled (repaid on expiry, forgiven) pays nothing more.
+    if favor.loanOutcome ~= nil then
+        return false
+    end
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+
     -- Calculate completion time
     favor.completionTime = g_currentMission.time
     if favor.startTime then
@@ -1143,6 +1322,7 @@ function NPCFavorSystem:completeFavor(favorId)
     
     -- Apply rewards
     self:applyFavorRewards(favor)
+    if loanWasOut then self:startLoanCooldown(favor) end
     
     -- Update statistics
     self:updateStats(favor)
@@ -1169,6 +1349,19 @@ function NPCFavorSystem:failFavor(favorId, reason)
         return false
     end
 
+    -- #149 D4: a loan that ends after the handover is the neighbour's debt: the
+    -- principal comes back, with no interest and no penalty. A loan that ends
+    -- before the handover moved nothing and costs no trust.
+    local isLoan = NPCFavorSystem.isLoanFavor(favor)
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+    if loanWasOut then
+        if NPCFarmIdentity.isOrdinaryFarmId(favor.ownerFarmId) then
+            g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 0, favor.ownerFarmId, MoneyType.OTHER, true)
+            favor.repaymentCollected = true
+            favor.loanOutcome = "repaid_on_expiry"
+        end
+    end
+
     -- Update status
     favor.status = "failed"
     favor.failureTime = g_currentMission.time
@@ -1187,7 +1380,10 @@ function NPCFavorSystem:failFavor(favorId, reason)
     end
     
     -- Apply penalties
-    self:applyFavorPenalties(favor)
+    if not isLoan then
+        self:applyFavorPenalties(favor)
+    end
+    if loanWasOut then self:startLoanCooldown(favor) end
     
     -- Update NPC stats
     local npc = self:getNPCFromFavor(favorId)
@@ -1221,6 +1417,12 @@ function NPCFavorSystem:abandonFavor(favorId)
         return false
     end
 
+    -- #149 D4: abandoning a loan after the handover forgives the debt (no
+    -- refund); abandoning it before moved nothing. Neither costs trust.
+    local isLoan = NPCFavorSystem.isLoanFavor(favor)
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+    if loanWasOut then favor.loanOutcome = "forgiven" end
+
     -- Update status
     favor.status = "abandoned"
     favor.abandonTime = g_currentMission.time
@@ -1237,8 +1439,10 @@ function NPCFavorSystem:abandonFavor(favorId)
         end
     end
     
+    if loanWasOut then self:startLoanCooldown(favor) end
+
     -- Apply penalties (smaller than for failure)
-    if favor.penalty then
+    if favor.penalty and not isLoan then
         local npc = self:getNPCFromFavor(favorId)
         if npc and favor.penalty.relationship then
             self.npcSystem.relationshipManager:updateRelationship(
@@ -1317,6 +1521,14 @@ function NPCFavorSystem:applyFavorRewards(favor)
         local farmId = favor.ownerFarmId
         local payMoney = not favor.rewardPaid
 
+        -- #149 D2: a loan's money reward is the interest on the principal that
+        -- was lent, nothing when none was lent. The perfect bonus below never
+        -- applies to a loan.
+        local isLoan = NPCFavorSystem.isLoanFavor(favor)
+        if isLoan and not (favor.taskData and favor.taskData.loanAmountDeducted == true) then
+            favor.reward.money = 0
+        end
+
         -- Return the loan principal to the owning farm when a loan favor completes
         -- (the NPC pays you back). Guarded by repaymentCollected so a reconnect or a
         -- double-complete cannot collect it twice. Replaces the old inline dialog payout.
@@ -1349,7 +1561,7 @@ function NPCFavorSystem:applyFavorRewards(favor)
         -- 4m: Bonus rewards for perfect completion
         -- Perfect = completed well before deadline (>50% time remaining)
         local isPerfect = false
-        if not contributed and favor.completionDuration and favor.expirationTime and favor.createdTime then
+        if not contributed and not isLoan and favor.completionDuration and favor.expirationTime and favor.createdTime then
             local totalTime = favor.expirationTime - favor.createdTime
             local timeUsed = favor.completionDuration
             if totalTime > 0 and timeUsed < totalTime * 0.5 then
@@ -1548,6 +1760,12 @@ function NPCFavorSystem:acceptFavorForNPC(npcId, farmId, record)
         if favor.npcId == npcId and favor.status == "pending"
             and (record == nil or favor == record)
             and not (NPCCompanion ~= nil and NPCCompanion.isContributed(favor)) then
+            if favor.type == "loan_money" then
+                local why = self:loanBlockReason(farmId, npcId)
+                if why ~= nil then
+                    return nil, (why == "open") and "npc_dialog_refused_loan_open" or "npc_dialog_refused_loan_cooldown"
+                end
+            end
             favor.status = "active"
             favor.startTime = TimeHelper.getGameTimeMs()
             favor.ownerFarmId = farmId
@@ -1639,7 +1857,10 @@ function NPCFavorSystem:generateFavorForNPC(npc, playerInitiated, actingFarmId)
             -- 15% reward bonus for player proactively offering help
             if favor.reward then
                 favor.reward.relationship = math.ceil((favor.reward.relationship or 0) * 1.15)
-                favor.reward.money        = math.ceil((favor.reward.money or 0) * 1.15)
+                -- A loan's money is interest at the decided rate; the bonus never raises it.
+                if favor.type ~= "loan_money" then
+                    favor.reward.money    = math.ceil((favor.reward.money or 0) * 1.15)
+                end
             end
         end
         table.insert(self.activeFavors, favor)

@@ -151,6 +151,12 @@ function NPCPersonDialog.completionEligible(favor)
                         break
                     end
                 end
+                -- NPCFavor #149: a loan's repayment is not collectable before its due time.
+                if priorDone and step.isLoanRepayStep and NPCFavorSystem ~= nil
+                    and NPCFavorSystem.loanCollectionRefused ~= nil
+                    and NPCFavorSystem.loanCollectionRefused(favor, nowMs()) then
+                    priorDone = false
+                end
                 return priorDone, step
             end
             return false, step
@@ -223,6 +229,8 @@ function NPCSystem:describeWorkRow(favor, actor)
         awaitingConfirmation = favor.awaitingConfirmation == true,
         loanAmountPresent = favor.loanAmountPresent == true and isFiniteNumber(td.loanAmount),
         loanAmount = (favor.loanAmountPresent == true and isFiniteNumber(td.loanAmount)) and td.loanAmount or 0,
+        -- NPCFavor #149: the game day the repayment falls due, -1 when none is known.
+        loanDueDay = (NPCFavorSystem ~= nil and NPCFavorSystem.loanDueDay ~= nil and NPCFavorSystem.loanDueDay(favor)) or -1,
         recoveredFromLegacy = favor.recoveredFromLegacy == true,
         canAccept = offer and person ~= nil,
         canComplete = eligible == true,

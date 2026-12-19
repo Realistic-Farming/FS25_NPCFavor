@@ -281,6 +281,8 @@ function NPCDialog:updateButtonStates()
                 favorText = string.format(getModText("npc_favor_loan_repay_btn", "Collect Repayment ($%d)"), row.loanAmount)
             elseif row.canComplete then
                 favorText = getModText("npc_dialog_btn_favor_complete", "Complete favor")
+            elseif row.isLoanRepayStep and (row.loanDueDay or -1) >= 0 then
+                favorText = string.format(getModText("npc_favor_loan_due_btn", "Repayment due day %d"), row.loanDueDay)
             else
                 favorText = getModText("npc_dialog_btn_favor_progress", "Check favor progress")
             end
