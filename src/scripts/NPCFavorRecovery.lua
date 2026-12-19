@@ -141,33 +141,6 @@ function NPCFavorSystem:noteAssignedFavorId(id)
     end
 end
 
---- NPCFavor #149: the loan cooldowns as a saveable list of whole-ms end times.
-function NPCFavorSystem:exportLoanCooldowns()
-    local list = {}
-    local now = nowMs()
-    for key, untilTime in pairs(self.loanCooldowns or {}) do
-        local farmId, npcId = tostring(key):match("^(%d+):(%d+)$")
-        if farmId ~= nil and isFiniteNumber(untilTime) and untilTime > now then
-            list[#list + 1] = { farmId = tonumber(farmId), npcId = tonumber(npcId), untilTime = math.floor(untilTime) }
-        end
-    end
-    table.sort(list, function(a, b)
-        if a.farmId ~= b.farmId then return a.farmId < b.farmId end
-        return a.npcId < b.npcId
-    end)
-    return list
-end
-
-function NPCFavorSystem:importLoanCooldowns(list)
-    self.loanCooldowns = {}
-    if type(list) ~= "table" then return end
-    for _, e in ipairs(list) do
-        if type(e) == "table" and isFiniteNumber(e.farmId) and isFiniteNumber(e.npcId) and isFiniteNumber(e.untilTime) then
-            self.loanCooldowns[NPCFavorSystem.loanCooldownKey(e.farmId, e.npcId)] = e.untilTime
-        end
-    end
-end
-
 function NPCFavorSystem:getFavorTypeById(typeId)
     if typeId == nil then return nil end
     for _, ft in ipairs(self.favorTypes or {}) do
@@ -924,6 +897,7 @@ function NPCFavorSystem:classifyRestoredRecord(record, saved, schema)
         record.status = st
         record.startTime = record.createdTime
         record.expirationGameTime = record.createdTime + record.timeRemaining
+        NPCFavorSystem.alignLoanDeadline(record)
         return "active"
     end
 
@@ -1091,6 +1065,7 @@ function NPCFavorSystem:onFarmDeleted(farmId)
     -- NPC-204 3.9: companion work owned by or addressed to the farm closes
     -- without fault; it is never orphaned as owner_farm_deleted.
     if self.closeContributionsForFarm ~= nil then self:closeContributionsForFarm(farmId) end
+    if self.dropLoanCooldownsForFarm ~= nil then self:dropLoanCooldownsForFarm(farmId) end
     return orphanRowsOwnedBy(self, farmId)
 end
 
@@ -1101,6 +1076,7 @@ function NPCFavorSystem:onFarmCreated(farmId)
     if not NPCFarmIdentity.isOrdinaryFarmIdShape(farmId) then return 0 end
     -- NPC-204 3.9: a reused number never inherits or receives companion work.
     if self.closeContributionsForFarm ~= nil then self:closeContributionsForFarm(farmId) end
+    if self.dropLoanCooldownsForFarm ~= nil then self:dropLoanCooldownsForFarm(farmId) end
     return orphanRowsOwnedBy(self, farmId)
 end
 
@@ -1208,6 +1184,7 @@ function NPCFavorSystem:resumeRecoveryRecord(favor, targetFarmId)
     favor.startTime = now
     favor.createdTime = favor.createdTime or now
     favor.expirationGameTime = now + (isFiniteNumber(favor.timeRemaining) and favor.timeRemaining or 0)
+    NPCFavorSystem.alignLoanDeadline(favor)
     self:bumpRecordRevision(favor)
     table.insert(self.activeFavors, favor)
     self:assignRecoveryToken(favor)
@@ -1552,6 +1529,11 @@ function NPCFavorSystem:serverRecoveryCommand(actor, cmd)
             -- A recovered row completes by the same rule as ordinary work: every
             -- step done. Only a row with no step list at all has nothing to check.
             local markedStep, clearedConfirmation = nil, false
+            -- NPCFavor #149: a loan's repayment is not collectable before its due time,
+            -- whatever else the row says (awaiting confirmation included).
+            if NPCFavorSystem.loanCollectionRefused(record) then
+                return reply(NPCFavorRecovery.RESULT_REFUSED, "npc_dialog_refused_not_ready")
+            end
             if type(record.steps) == "table" and #record.steps > 0 then
                 local eligible, step = NPCPersonDialog.completionEligible(record)
                 local allDone = true

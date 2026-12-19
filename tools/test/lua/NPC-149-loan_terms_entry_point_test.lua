@@ -5,7 +5,7 @@
 -- Entries: the real createFavor / acceptFavorForNPC / generateFavorForNPC, checkFavorProgress (the handover),
 -- NPCSystem.serverCompleteFavor (the F6 dialog Collect), serverRecoveryCommand COMPLETE, update (expiry),
 -- abandonFavor, exportFavorRecord + the XML writer and reader + restoreFavor. Money is read from addMoney.
---!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/integrations/NPCStateLedgerBridge.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/integrations/NPCStateLedgerBridge.lua
 
 -- The offline Lua here has 32-bit integers; game clocks past day 24 need floats (the game uses doubles).
 local DAY = 24.0 * 60 * 60 * 1000
@@ -112,7 +112,7 @@ end
 resetFarms()
 local loanB, accB = acceptLoan(npcs[1], 3)
 T.eq("149 B1: the loan is accepted", accB ~= nil, true)
-NOW = NOW + 2 * HOUR   -- the walk to the neighbour's farm: the term counts from the handover, not the accept
+NOW = NOW + 2 * HOUR + 17 * 60 * 1000   -- the walk to the neighbour's farm: the term counts from the handover, not the accept
 LIVE[3].money = 4999
 handover(loanB)
 T.eq("149 B2: a farm short of the principal at the handover is not charged", credited(), 0)
@@ -127,7 +127,14 @@ T.eq("149 B7: the handover time is stored", loanB.taskData.loanHandoverTime, t0)
 T.eq("149 B8: the due time is the handover plus 7 game days", loanB.taskData.loanDueTime, t0 + 7 * DAY)
 T.eq("149 B9: the offer deadline moves to the due time plus one period", loanB.expirationGameTime, t0 + 7 * DAY + DAY)
 T.eq("149 B10: the money reward is the interest", loanB.reward.money, 164)
-T.eq("149 B11: the due day is shown to the client row", L_dueDay(loanB), 107)
+do
+    local hours = math.ceil((t0 + 7 * DAY) / HOUR)
+    local d, h = L_dueDay(loanB)
+    T.eq("149 B11: the due day and hour (rounded up) are given for the client row", tostring(d) .. "/" .. tostring(h),
+        math.floor(hours / 24) .. "/" .. (hours % 24))
+    local row = NPCSystem.describeWorkRow(setmetatable({favorSystem = sys}, {__index = NPCSystem}), loanB, {farmId = 3})
+    T.eq("149 B11b: the work row carries them", tostring(row.loanDueDay) .. "/" .. tostring(row.loanDueHour), tostring(d) .. "/" .. tostring(h))
+end
 T.eq("149 B12: the handover step is done", loanB.steps[1].completed, true)
 handover(loanB)
 T.eq("149 B13: the handover pays out once", credited(), 0)
@@ -176,6 +183,15 @@ do
     T.ok("149 C7: the recovery Complete is refused before the due time", r ~= nil and r.result ~= NPCFavorRecovery.RESULT_OK)
     T.eq("149 C8: it moved no money", credited(), 0)
     T.eq("149 C9: the refusal leaves the repay step undone", loanB.steps[2].completed, false)
+    legacy.awaitingConfirmation = true
+    local view3 = sys:serverRecoveryView(owner, "3", "")
+    local r3 = sys:serverRecoveryCommand(owner, {requestId = "4", collectionRevision = view3.collectionRevision,
+        recordRevision = tostring(legacy.recordRevision or 0), token = tostring(legacy.recoveryToken),
+        op = NPCFavorRecovery.OP_COMPLETE, targetFarmId = nil, originatingViewRequestId = "3"})
+    T.eq("149 C20: the recovery Complete through awaiting confirmation is refused with the not-ready answer before the due time",
+        tostring(r3 and r3.result) .. "/" .. tostring(r3 and r3.messageKey), NPCFavorRecovery.RESULT_REFUSED .. "/npc_dialog_refused_not_ready")
+    T.eq("149 C21: and it moved no money", credited(), 0)
+    legacy.awaitingConfirmation = false
     legacy.recoveredFromLegacy = false
 end
 NOW = t0 + 7 * DAY
@@ -234,6 +250,35 @@ local fence = offer(npcs[2], "fix_fence")
 NOW = NOW + 2 * DAY
 sys:update(0)
 T.eq("149 D9: control, a fence favour that expires still costs trust", relTotal("favor_failed"), -2)
+
+-- D10. A loan out whose owner farm is gone is not failed and not lost: nothing moves, the row stays.
+do
+    resetFarms(); moneyCalls = {}
+    NOW = 650 * DAY
+    local lo = acceptLoan(npcs[3], 3)
+    handover(lo); credited()
+    lo.ownerFarmId = FarmManager.INVALID_FARM_ID
+    T.eq("149 D10: failing a loan whose owner farm is invalid is refused", sys:failFavor(lo.id, "time_expired"), false)
+    T.eq("149 D11: no money moved and the row is still open", credited() .. "/" .. lo.status .. "/" .. tostring(lo.repaymentCollected), "0/active/false")
+    lo.ownerFarmId = 3
+    sys:abandonFavor(lo.id)
+    credited(); relTotal()
+end
+
+-- C3. A loan that says it is awaiting confirmation is still not collectable before its due time.
+do
+    resetFarms(); moneyCalls = {}
+    NOW = 660 * DAY
+    local la = acceptLoan(npcs[1], 3)
+    handover(la); credited()
+    la.awaitingConfirmation = true
+    local ok1, key1 = dialogCollect(la)
+    T.eq("149 C18: Collect through the awaiting-confirmation condition is refused before the due time", tostring(ok1) .. "/" .. tostring(key1), "false/npc_dialog_refused_not_ready")
+    T.eq("149 C19: it leaves the flag and the money alone", tostring(la.awaitingConfirmation) .. "/" .. credited() .. "/" .. la.status, "true/0/active")
+    la.awaitingConfirmation = false
+    sys:abandonFavor(la.id)
+    credited(); relTotal()
+end
 
 -- E. Abandon.
 resetFarms(); moneyCalls = {}; relCalls = {}
@@ -332,6 +377,22 @@ T.eq("149 H1: completing a loan never handed over pays nothing (no principal, no
     return credited()
 end)(), 0)
 
+-- F2. A deleted farm's cooldown goes with it, so a new farm with the same number does not inherit it.
+do
+    sys = newSystem(); resetFarms(); moneyCalls = {}
+    NOW = 1300 * DAY
+    local a = acceptLoan(npcs[1], 3); handover(a)
+    sys:completeFavor(a.id)   -- not due yet: refused
+    NOW = NOW + 7 * DAY
+    sys:completeFavor(a.id)
+    T.eq("149 F23: farm 3 has a cooldown with neighbour 11", L_block(sys, 3, 11), "cooldown")
+    local live3 = LIVE[3]
+    LIVE[3] = nil   -- the farm is deleted
+    sys:onFarmDeleted(3)
+    T.eq("149 F24: the deleted farm's cooldown is dropped", tostring(L_block(sys, 3, 11)), "nil")
+    LIVE[3] = live3
+end
+
 -- G. The due time survives a save and a reload (the XML writer and reader, restoreFavor), exactly.
 local function newXmlMock()
     local store = {}
@@ -384,6 +445,41 @@ do
     local r5 = s4:restoreFavor(never)
     T.eq("149 G14: a restored loan that was never handed over has no due time", r5 and r5.taskData.loanDueTime, nil)
     T.eq("149 G14b: and still shows the interest as its offer, not the old flat 1500", r5 and r5.reward.money, 164)
+end
+-- the save written just before this change: schema 1, active, a loan out, no due time and a short time left
+do
+    local old = sys:exportFavorRecord(g)
+    old.loanDueTime, old.loanHandoverTime = nil, nil
+    old.rewardMoney = 1500
+    old.timeRemaining = 2 * DAY
+    local s6 = newSystem()
+    local r6 = s6:restoreFavor(old)
+    T.eq("149 G19: the schema 1 row of an older build restores active", r6 and r6.status, "active")
+    T.eq("149 G20: its due time is one term after the load", r6 and r6.taskData.loanDueTime, NOW + 7 * DAY)
+    T.ok("149 G21: its deadline (2 days left in the save) is moved to the due time plus one period",
+        r6 ~= nil and r6.expirationGameTime ~= nil and r6.taskData.loanDueTime ~= nil and r6.expirationGameTime >= r6.taskData.loanDueTime + DAY)
+    NOW = NOW + 3 * DAY
+    s6:update(0)
+    T.eq("149 G22: three days later the loan has not expired before its due time", r6 and r6.status, "active")
+    NOW = NOW - 3 * DAY
+end
+-- an older build's paused loan (schema 1, paused for a waiting neighbour, no due time): resuming it must not leave
+-- the deadline before the due time
+do
+    local sp = newSystem(); resetFarms(); moneyCalls = {}
+    local lp = sp:createFavor(npcs[1], "loan_money")
+    table.insert(sp.activeFavors, lp); sp:assignRecoveryToken(lp)
+    sp:acceptFavorForNPC(11, 3, lp)
+    sp:checkFavorProgress(lp, 0); credited()
+    sp:pauseWorkForPerson(11)
+    local flat = sp:exportFavorRecord(lp)
+    flat.loanDueTime, flat.loanHandoverTime, flat.rewardMoney, flat.timeRemaining = nil, nil, 1500, 2 * DAY
+    local s7 = newSystem()
+    local r7 = s7:restoreFavor(flat)
+    T.eq("149 G23: the old paused loan restores paused", r7 and r7.status, "paused_recovery")
+    T.eq("149 G24: and it can resume", r7 ~= nil and s7:resumeRecoveryRecord(r7, 3), true)
+    T.ok("149 G25: after the resume its deadline is not before the due time plus one period",
+        r7 ~= nil and r7.expirationGameTime ~= nil and r7.taskData.loanDueTime ~= nil and r7.expirationGameTime >= r7.taskData.loanDueTime + DAY)
 end
 -- a pause and resume keep the due time and never put the deadline before it
 do

@@ -5778,6 +5778,12 @@ function NPCSystem:serverCompleteFavor(npc, farmId, selection)
     if not eligible then
         return false, "npc_dialog_refused_not_ready"
     end
+    -- NPCFavor #149: a loan's repayment is not collectable before its due time,
+    -- also through the awaiting-confirmation condition.
+    if NPCFavorSystem ~= nil and NPCFavorSystem.loanCollectionRefused ~= nil
+        and NPCFavorSystem.loanCollectionRefused(record) then
+        return false, "npc_dialog_refused_not_ready"
+    end
     local clearedConfirmation, markedStep = false, nil
     if record.awaitingConfirmation == true then
         record.awaitingConfirmation = false

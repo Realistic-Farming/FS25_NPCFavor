@@ -1,5 +1,5 @@
 -- NPC-T2: a neighbour never works, flips or treats a field that holds a contract.
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCTreatment.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCTreatment.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
 --
 -- FS25 places field contracts only on parcels with no owner (AbstractFieldMission:validate
 -- returns `not field:getHasOwner()`), and MissionManager:updateMissions deletes every

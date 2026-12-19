@@ -450,8 +450,7 @@
 		<text name="npc_dialog_refused_stale" text="Essa oferta mudou. Deixa-me ver de novo."/>
 		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
 		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
-		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
-		<text name="npc_mgmt_view_step_due" text="due day %d"/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d at %02d:00"/>
 		<text name="npc_dialog_refused_request_reuse" text="Esse pedido já recebeu outra resposta."/>
 		<text name="npc_dialog_refused_relationship" text="Este vizinho ainda não te conhece bem o suficiente."/>
 		<text name="npc_dialog_refused_not_ready" text="Esse trabalho ainda não está pronto para ser fechado."/>

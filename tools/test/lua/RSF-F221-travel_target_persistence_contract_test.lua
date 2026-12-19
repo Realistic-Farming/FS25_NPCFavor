@@ -1,5 +1,5 @@
 -- RSF-F221: a saved favour's remaining travel target must not move on reload.
---!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/NPCSystem.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/NPCSystem.lua
 -- Ported from the certified design bar (Office Tyson/mods/FS25_NPCFavor/
 -- RSF-F221-travel_target_persistence_spec_test.lua). The witness blocks and the
 -- reference contract are kept as delivered: the step builder itself is

@@ -230,7 +230,7 @@ function NPCSystem:describeWorkRow(favor, actor)
         loanAmountPresent = favor.loanAmountPresent == true and isFiniteNumber(td.loanAmount),
         loanAmount = (favor.loanAmountPresent == true and isFiniteNumber(td.loanAmount)) and td.loanAmount or 0,
         -- NPCFavor #149: the game day the repayment falls due, -1 when none is known.
-        loanDueDay = (NPCFavorSystem ~= nil and NPCFavorSystem.loanDueDay ~= nil and NPCFavorSystem.loanDueDay(favor)) or -1,
+        loanDueDay = -1, loanDueHour = 0,
         recoveredFromLegacy = favor.recoveredFromLegacy == true,
         canAccept = offer and person ~= nil,
         canComplete = eligible == true,
@@ -240,6 +240,10 @@ function NPCSystem:describeWorkRow(favor, actor)
         contributed = type(favor.contribution) == "table",
         textMod = "", descKey = "", stepKey = "",
     }
+    if NPCFavorSystem ~= nil and NPCFavorSystem.loanDueDay ~= nil then
+        local day, hour = NPCFavorSystem.loanDueDay(favor)
+        if day ~= nil then row.loanDueDay, row.loanDueHour = day, hour end
+    end
     if row.contributed and type(favor.contributionText) == "table" then
         local t = favor.contributionText
         row.textMod = textString(t.modName or "")

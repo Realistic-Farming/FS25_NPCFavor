@@ -450,8 +450,7 @@
 		<text name="npc_dialog_refused_stale" text="Oferta aceea s-a schimbat. Lasă-mă să mă uit din nou."/>
 		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
 		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
-		<text name="npc_favor_loan_due_btn" text="Repayment due day %d"/>
-		<text name="npc_mgmt_view_step_due" text="due day %d"/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d at %02d:00"/>
 		<text name="npc_dialog_refused_request_reuse" text="Cererea aceea a primit deja alt răspuns."/>
 		<text name="npc_dialog_refused_relationship" text="Acest vecin nu te cunoaște încă destul de bine."/>
 		<text name="npc_dialog_refused_not_ready" text="Munca aceea nu poate fi încheiată încă."/>

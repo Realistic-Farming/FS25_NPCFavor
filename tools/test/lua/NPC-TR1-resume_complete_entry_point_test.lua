@@ -1,7 +1,7 @@
 -- NPC-TR1: a paused favour that is resumed cannot be completed with no step done, and a loan that was never lent is never repaid.
 -- Entry: the real pauseWorkForPerson, then serverRecoveryCommand RESUME and COMPLETE as the
 -- F6 dialog sends them. Money is read from addMoney. Fails on development (state rows).
---!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/integrations/NPCStateLedgerBridge.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/integrations/NPCStateLedgerBridge.lua
 
 TimeHelper = {getGameTimeMs = function() return 1000 end}
 VectorHelper = VectorHelper or {distance2D = function(x1, z1, x2, z2) local dx, dz = x1 - x2, z1 - z2 return math.sqrt(dx * dx + dz * dz) end}
