@@ -391,6 +391,12 @@ do
     sys:onFarmDeleted(3)
     T.eq("149 F24: the deleted farm's cooldown is dropped", tostring(L_block(sys, 3, 11)), "nil")
     LIVE[3] = live3
+    local b = acceptLoan(npcs[2], 3); handover(b)
+    b.status = "paused_recovery"; b.recoveryReason = "owner_farm_deleted"; b.originalOwnerFarmId = 3
+    b.ownerFarmId = FarmManager.INVALID_FARM_ID
+    for i, f in ipairs(sys.activeFavors) do if f == b then table.remove(sys.activeFavors, i) break end end
+    table.insert(sys.recoveryFavors, b)
+    T.eq("149 F25: an orphaned loan of a deleted farm does not block a new farm with the same number", tostring(L_block(sys, 3, 12)), "nil")
 end
 
 -- G. The due time survives a save and a reload (the XML writer and reader, restoreFavor), exactly.

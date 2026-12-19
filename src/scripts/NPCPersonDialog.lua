@@ -240,6 +240,10 @@ function NPCSystem:describeWorkRow(favor, actor)
         contributed = type(favor.contribution) == "table",
         textMod = "", descKey = "", stepKey = "",
     }
+    if row.canComplete and NPCFavorSystem ~= nil and NPCFavorSystem.loanCollectionRefused ~= nil
+        and NPCFavorSystem.loanCollectionRefused(favor) then
+        row.canComplete = false
+    end
     if NPCFavorSystem ~= nil and NPCFavorSystem.loanDueDay ~= nil then
         local day, hour = NPCFavorSystem.loanDueDay(favor)
         if day ~= nil then row.loanDueDay, row.loanDueHour = day, hour end

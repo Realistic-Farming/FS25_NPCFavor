@@ -1226,7 +1226,7 @@ function NPCFavorSystem:failFavor(favorId, reason)
         if not NPCFarmIdentity.isOrdinaryFarmId(favor.ownerFarmId) then
             return false
         end
-        g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 0, favor.ownerFarmId, MoneyType.OTHER, true)
+        g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 5000, favor.ownerFarmId, MoneyType.OTHER, true)
         favor.repaymentCollected = true
         favor.loanOutcome = "repaid_on_expiry"
     end

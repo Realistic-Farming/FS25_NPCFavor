@@ -28,7 +28,7 @@ MUTATIONS = [
     ("grace-missing", FL, "favor.expirationGameTime = td.loanDueTime + NPCFavorSystem.loanPeriodMs()", "favor.expirationGameTime = td.loanDueTime"),
     ("handover-balance-not-rechecked", FS, "if farm == nil or (tonumber(farm.money) or 0) < loanAmount then", "if false then"),
     ("handover-interest-not-set", FL, "    favor.reward = favor.reward or {}\n    favor.reward.money = NPCFavorSystem.loanInterest(td.loanAmount)\n    favor.expirationGameTime", "    favor.reward = favor.reward or {}\n    favor.expirationGameTime"),
-    ("expiry-does-not-repay", FS, "g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 0, favor.ownerFarmId, MoneyType.OTHER, true)", "g_currentMission:addMoney(0, favor.ownerFarmId, MoneyType.OTHER, true)"),
+    ("expiry-does-not-repay", FS, "g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 5000, favor.ownerFarmId, MoneyType.OTHER, true)", "g_currentMission:addMoney(0, favor.ownerFarmId, MoneyType.OTHER, true)"),
     ("expiry-repays-even-unlent", FS, "    if loanWasOut then\n        -- Like completeFavor: no ordinary owner farm", "    if isLoan then\n        -- Like completeFavor: no ordinary owner farm"),
     ("expiry-keeps-penalty", FS, "    if not isLoan then\n        self:applyFavorPenalties(favor)", "    if true then\n        self:applyFavorPenalties(favor)"),
     ("abandon-keeps-penalty", FS, "    if favor.penalty and not isLoan then", "    if favor.penalty then"),
@@ -57,6 +57,7 @@ MUTATIONS = [
     ("dialog-confirmation-bypasses-due-gate", FN, "        and NPCFavorSystem.loanCollectionRefused(record) then\n        return false, \"npc_dialog_refused_not_ready\"", "        and false then\n        return false, \"npc_dialog_refused_not_ready\""),
     ("recovery-confirmation-bypasses-due-gate", FR, "            if NPCFavorSystem.loanCollectionRefused(record) then\n                return reply", "            if false then\n                return reply"),
     ("expiry-without-owner-loses-principal", FS, "        if not NPCFarmIdentity.isOrdinaryFarmId(favor.ownerFarmId) then\n            return false\n        end\n        g_currentMission:addMoney(tonumber(favor.taskData.loanAmount)", "        if false then\n            return false\n        end\n        g_currentMission:addMoney(tonumber(favor.taskData.loanAmount)"),
+    ("orphan-loan-blocks-new-farm", FL, '                and favor.recoveryReason ~= "owner_farm_deleted"\n', ''),
     ("due-hour-rounded-down", FL, "local hours = math.ceil(due / (NPCFavorSystem.LOAN_DAY_MS / 24))", "local hours = math.floor(due / (NPCFavorSystem.LOAN_DAY_MS / 24))"),
 ]
 

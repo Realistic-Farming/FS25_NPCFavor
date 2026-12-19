@@ -129,7 +129,9 @@ function NPCFavorSystem:loanBlockReason(farmId, npcId)
     if farmId == nil then return nil end
     for _, list in ipairs({ self.activeFavors or {}, self.recoveryFavors or {} }) do
         for _, favor in ipairs(list) do
+            -- A row orphaned by a deleted farm belongs to the old farm, not to a new farm that reuses the number.
             if favor.type == "loan_money" and favor.status ~= "pending"
+                and favor.recoveryReason ~= "owner_farm_deleted"
                 and (favor.ownerFarmId == farmId or favor.originalOwnerFarmId == farmId) then
                 return "open"
             end
