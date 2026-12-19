@@ -201,3 +201,8 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 
 - [x] `NPCFavorRecovery.lua`: a resumed row with a step list is no longer stamped legacy; recovery Complete checks `completionEligible`; `NPCFavorSystem.lua`: the loan principal is repaid only when `loanAmountDeducted` is true. Bar `NPC-TR1-resume_complete_entry_point_test.lua`, battery `mutate_npc_tr1_resume_complete.py`.
 - [~] In game (owed): single player, accept a loan favour, `npcReset`, Resume then Complete.
+
+## 2026-12-19: the relationship switches work (#149)
+
+- [x] `NPCRelationshipManager.lua`: `isRelationshipSystemOn` and `isRelationshipDecayOn`, gates in `updateRelationship`, both decays and `checkNPCGiftGiving`. `NPCSettings.lua`: decay default on, schema 1.2.5, reset of an older saved off. Bar `NPC-149-relationship_switches_entry_point_test.lua`, battery `mutate_npc_149_relationship_switches.py`.
+- [ ] Known gap: the admin direct trust edit (`setRelationshipDirect`) is not gated.

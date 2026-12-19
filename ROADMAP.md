@@ -223,3 +223,9 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] Daily interaction and gift caps now key on the game day (TimeHelper.getGameDay and environment.currentDay) instead of session runtime, so a cap resets at the game-day boundary. The TODO line rode in PR #150; this roadmap line is the catch-up.
 - [~] In game: owed. Give a gift until refused, sleep to the next day, gift again and it is accepted.
+
+## 2026-12-19: the relationship switches work (#149, R-178 and R-179)
+
+- [x] "Enable Relationship System" off means trust is inert: no gains, no losses (favours, the daily talk, gifts), no decay of player trust or neighbour pairs, and a neighbour's own gift does nothing. A gift that is refused is not charged.
+- [x] "Relationship Decay" is wired as labelled: off stops the two decays, on keeps them. The default is on, which is what the game always did. Settings files from before schema 1.2.5 saved the switch as off while it did nothing, so that saved value resets to on once.
+- [~] Gaps: the admin direct trust edit is not a gameplay path and is left alone; the settings panel texts are unchanged.

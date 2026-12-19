@@ -27,7 +27,7 @@
 -- FS25 NPC Favor Mod - Settings Data (NPCSettings)
 -- =========================================================
 
-local SETTINGS_SCHEMA_VERSION = "1.2.4"
+local SETTINGS_SCHEMA_VERSION = "1.2.5"
 
 ---@class NPCSettings
 NPCSettings = NPCSettings or {}
@@ -77,7 +77,7 @@ function NPCSettings:resetToDefaults()
     self.allowMultipleFavors = true
     self.maxActiveFavors = 5
     self.favorTimeLimit = true
-    self.relationshipDecay = false
+    self.relationshipDecay = true
     self.decayRate = 1
 
     -- Difficulty
@@ -134,6 +134,22 @@ function NPCSettings:getSavegameXmlPath()
     return g_currentMission.missionInfo.savegameDirectory .. "/npc_favor_settings.xml"
 end
 
+--- True when the dotted version a is lower than b (a missing or odd version counts as lower).
+function NPCSettings.schemaIsBefore(a, b)
+    local function parts(v)
+        local t = {}
+        for n in tostring(v or ""):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+        return t
+    end
+    local pa, pb = parts(a), parts(b)
+    if #pa == 0 then return true end
+    for i = 1, math.max(#pa, #pb) do
+        local x, y = pa[i] or 0, pb[i] or 0
+        if x ~= y then return x < y end
+    end
+    return false
+end
+
 function NPCSettings:load()
     local xmlPath = self:getSavegameXmlPath()
     if not xmlPath then
@@ -154,6 +170,13 @@ function NPCSettings:load()
     local savedSchemaVersion = xml:getString("NPCSettings#schemaVersion", "0.0.0")
     if savedSchemaVersion ~= SETTINGS_SCHEMA_VERSION then
         print(string.format("[NPC Settings] Schema version mismatch: file=%s current=%s", savedSchemaVersion, SETTINGS_SCHEMA_VERSION))
+    end
+    -- NPCFavor #149 migration: before 1.2.5 the Relationship Decay switch was saved as off by default and
+    -- did nothing (decay always ran). It is wired now, default on, so an older file's saved "off" is not a
+    -- choice: it resets to on once.
+    local resetDecay = NPCSettings.schemaIsBefore(savedSchemaVersion, "1.2.5")
+    if resetDecay and xml:getBool("NPCSettings.relationshipDecay", true) == false then
+        print("[NPC Settings] Relationship Decay was saved off by an older version (it did nothing then): reset to on")
     end
 
     local function getBool(path, default) return xml:getBool("NPCSettings."..path, default) end
@@ -195,7 +218,7 @@ function NPCSettings:load()
     self.allowMultipleFavors = getBool("allowMultipleFavors", self.allowMultipleFavors)
     self.maxActiveFavors = getInt("maxActiveFavors", self.maxActiveFavors)
     self.favorTimeLimit = getBool("favorTimeLimit", self.favorTimeLimit)
-    self.relationshipDecay = getBool("relationshipDecay", self.relationshipDecay)
+    self.relationshipDecay = resetDecay and true or getBool("relationshipDecay", self.relationshipDecay)
     self.decayRate = getFloat("decayRate", self.decayRate)
 
     -- Difficulty
