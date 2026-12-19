@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RM = os.path.join(ROOT, "src", "scripts", "NPCRelationshipManager.lua")
 ST = os.path.join(ROOT, "src", "settings", "NPCSettings.lua")
+EV = os.path.join(ROOT, "src", "events", "NPCSettingsSyncEvent.lua")
 BAR = "NPC-149-relationship_switches_entry_point_test.lua"
 
 MUTATIONS = [
@@ -24,6 +25,12 @@ MUTATIONS = [
     ("migration-every-load", ST, "local resetDecay = NPCSettings.schemaIsBefore(savedSchemaVersion, \"1.2.5\")", "local resetDecay = true"),
     ("migration-string-compare", ST, "        if x ~= y then return x < y end", "        if x ~= y then return tostring(x) < tostring(y) end"),
     ("migration-resets-system-switch", ST, "    self.enableRelationshipSystem = getBool(\"enableRelationshipSystem\", self.enableRelationshipSystem)", "    self.enableRelationshipSystem = resetDecay and true or getBool(\"enableRelationshipSystem\", self.enableRelationshipSystem)"),
+    ("pair-chat-not-gated", RM, "    if not self:isRelationshipSystemOn() then return end\n    if not npc1 or not npc2 then return end", "    if not npc1 or not npc2 then return end"),
+    ("sync-single-drops-system-switch", EV, '        elseif self.key == "enableRelationshipSystem" then\n            settings.enableRelationshipSystem = (self.value == true)\n', ""),
+    ("sync-single-drops-decay-switch", EV, '        elseif self.key == "relationshipDecay" then\n            settings.relationshipDecay = (self.value == true)\n', ""),
+    ("sync-bulk-not-written", EV, "        streamWriteBool(streamId, settings.enableRelationshipSystem ~= false)\n        streamWriteBool(streamId, settings.relationshipDecay ~= false)\n", "        streamWriteBool(streamId, true)\n        streamWriteBool(streamId, true)\n"),
+    ("sync-bulk-not-applied", EV, "            settings.enableRelationshipSystem = self.bulkSettings.enableRelationshipSystem ~= false\n            settings.relationshipDecay = self.bulkSettings.relationshipDecay ~= false\n", ""),
+    ("sync-bulk-not-sent-on-join", EV, "        enableRelationshipSystem = settings.enableRelationshipSystem,\n        relationshipDecay = settings.relationshipDecay\n", "        enableRelationshipSystem = true,\n        relationshipDecay = true\n"),
     ("schema-version-not-bumped", ST, "local SETTINGS_SCHEMA_VERSION = \"1.2.5\"", "local SETTINGS_SCHEMA_VERSION = \"1.2.4\""),
 ]
 

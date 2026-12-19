@@ -175,6 +175,9 @@ function NPCSettings:load()
     -- did nothing (decay always ran). It is wired now, default on, so an older file's saved "off" is not a
     -- choice: it resets to on once.
     local resetDecay = NPCSettings.schemaIsBefore(savedSchemaVersion, "1.2.5")
+    if resetDecay and xml:getBool("NPCSettings.relationshipDecay", true) == false then
+        print("[NPC Settings] Relationship Decay was saved off by an older version (it did nothing then): reset to on")
+    end
 
     local function getBool(path, default) return xml:getBool("NPCSettings."..path, default) end
     local function getInt(path, default) return xml:getInt("NPCSettings."..path, default) end

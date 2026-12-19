@@ -46,7 +46,7 @@ All settings are persisted per-savegame and validated on load. Numeric values ar
 | Allow Multiple Favors | `allowMultipleFavors` | bool | `true` | -- | Allow the player to have more than one active favor at a time |
 | Max Active Favors | `maxActiveFavors` | int | `5` | 1 -- 20 | Maximum number of simultaneously active favors |
 | Favor Time Limit | `favorTimeLimit` | bool | `true` | -- | Enforce a time limit on completing favors |
-| Relationship Decay | `relationshipDecay` | bool | `false` | -- | Enable gradual loss of relationship over time if not maintained |
+| Relationship Decay | `relationshipDecay` | bool | `true` | -- | Gradual loss of relationship over time if not maintained (player trust and neighbour pairs). Off stops both decays. Settings files from before schema 1.2.5 saved this as off while it did nothing; that value resets to on once |
 | Decay Rate | `decayRate` | float | `1.0` | 0 -- 10 | Speed multiplier for relationship decay (only applies when decay is enabled) |
 
 ## Difficulty Settings

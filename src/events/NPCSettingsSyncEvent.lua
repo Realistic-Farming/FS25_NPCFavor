@@ -102,6 +102,9 @@ function NPCSettingsSyncEvent:writeStream(streamId, connection)
         streamWriteBool(streamId, settings.showNotifications or false)
         streamWriteBool(streamId, settings.enableFavors or false)
         streamWriteBool(streamId, settings.debugMode or false)
+        -- NPCFavor #149: the two relationship switches (both default on)
+        streamWriteBool(streamId, settings.enableRelationshipSystem ~= false)
+        streamWriteBool(streamId, settings.relationshipDecay ~= false)
     end
 end
 
@@ -135,6 +138,8 @@ function NPCSettingsSyncEvent:readStream(streamId, connection)
         self.bulkSettings.showNotifications = streamReadBool(streamId)
         self.bulkSettings.enableFavors = streamReadBool(streamId)
         self.bulkSettings.debugMode = streamReadBool(streamId)
+        self.bulkSettings.enableRelationshipSystem = streamReadBool(streamId)
+        self.bulkSettings.relationshipDecay = streamReadBool(streamId)
     end
 
     self:run(connection)
@@ -180,6 +185,10 @@ function NPCSettingsSyncEvent:applySettings()
             settings.enableFavors = (self.value == true)
         elseif self.key == "debugMode" then
             settings.debugMode = (self.value == true)
+        elseif self.key == "enableRelationshipSystem" then
+            settings.enableRelationshipSystem = (self.value == true)
+        elseif self.key == "relationshipDecay" then
+            settings.relationshipDecay = (self.value == true)
         end
 
         -- Settings persist via saveToXMLFile hook on next game save (UsedPlus pattern).
@@ -193,6 +202,8 @@ function NPCSettingsSyncEvent:applySettings()
             settings.showNotifications = self.bulkSettings.showNotifications
             settings.enableFavors = self.bulkSettings.enableFavors
             settings.debugMode = self.bulkSettings.debugMode
+            settings.enableRelationshipSystem = self.bulkSettings.enableRelationshipSystem ~= false
+            settings.relationshipDecay = self.bulkSettings.relationshipDecay ~= false
         end
         -- Bulk sync from server: do NOT save on client
     end
@@ -254,7 +265,9 @@ function NPCSettingsSyncEvent.sendAllToConnection(connection)
         showNames = settings.showNames,
         showNotifications = settings.showNotifications,
         enableFavors = settings.enableFavors,
-        debugMode = settings.debugMode
+        debugMode = settings.debugMode,
+        enableRelationshipSystem = settings.enableRelationshipSystem,
+        relationshipDecay = settings.relationshipDecay
     }
     connection:sendEvent(NPCSettingsSyncEvent.newBulk(bulk))
 end

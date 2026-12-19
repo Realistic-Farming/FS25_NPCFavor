@@ -270,6 +270,8 @@ end
 -- @param npc2  Second NPC data table
 -- @param interactionType  "socialize", "work", "gather"
 function NPCRelationshipManager:updateNPCNPCRelationship(npc1, npc2, interactionType)
+    -- NPCFavor #149: system off means the neighbour pairs do not move either.
+    if not self:isRelationshipSystemOn() then return end
     if not npc1 or not npc2 then return end
     -- RSF-F357: a tie is between two live durable people; no presence takes part.
     if not self:isPersonActionable(npc1) or not self:isPersonActionable(npc2) then return end

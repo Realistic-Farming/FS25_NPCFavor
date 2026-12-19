@@ -1,5 +1,5 @@
 -- NPC-149 (settings half): "Enable Relationship System" off is fully inert, "Relationship Decay" does what it says.
---!load: src/utils/TimeHelper.lua, src/settings/NPCSettings.lua, src/scripts/NPCRelationshipManager.lua
+--!load: src/utils/TimeHelper.lua, src/settings/NPCSettings.lua, src/events/NPCSettingsSyncEvent.lua, src/scripts/NPCRelationshipManager.lua
 -- Decided in the comment on #149 on 2026-12-15. THE ENTRY-POINT BAR: trust changes through updateRelationship (favours, the
 -- daily talk), giveGiftToNPC (the gift dialog), the neighbour's own gift (checkNPCGiftGiving) and the housekeeping that
 -- decays trust (cleanupExpiredData, run by update); the saved switches through NPCSettings:load with a mocked settings
@@ -13,7 +13,7 @@ local function world(settings)
     g_currentMission = { time = 5 * DAY + 1000.0, environment = { currentDay = 10 } }
     local npc = { id = "n1", name = "Ann", relationship = 80, personality = "friendly", isActive = true,
         position = { x = 0, y = 0, z = 0 }, lastGreetingTime = 0 }
-    local sys = { activeNPCs = { npc }, settings = settings }
+    local sys = { activeNPCs = { npc }, settings = settings, getCurrentGameTime = function() return 0 end }
     local rm = NPCRelationshipManager.new(sys)
     sys.relationshipManager = rm
     rm.npcRelationships = { ["a:b"] = { value = 90, lastInteraction = 0 }, ["c:d"] = { value = 10, lastInteraction = 0 } }
@@ -43,6 +43,10 @@ for _, decay in ipairs({ true, false }) do
     T.eq(tag .. "no decay of player trust", npc.relationship, 80)
     T.eq(tag .. "no decay of a neighbour pair (high)", rm.npcRelationships["a:b"].value, 90)
     T.eq(tag .. "no decay of a neighbour pair (low)", rm.npcRelationships["c:d"].value, 10)
+    local other = { id = "n2", name = "Bob", relationship = 50, personality = "friendly", isActive = true, position = { x = 0, y = 0, z = 0 } }
+    rm:updateNPCNPCRelationship(npc, other, "work")
+    T.eq(tag .. "a chat between two neighbours does not move their tie", rm.npcRelationships["a:b"].value + rm.npcRelationships["c:d"].value, 100)
+    T.eq(tag .. "and creates no new tie", rm.npcRelationships["n1:n2"] == nil and rm.npcRelationships["n2:n1"] == nil, true)
     local oldRandom = math.random; math.random = function(a) return a or 0 end   -- the 5 percent chance always hits
     rm._giftCheckDay = 0
     rm:checkNPCGiftGiving()
@@ -106,4 +110,45 @@ do
     end }) end }
     NPCSettings.new():saveToXMLFile({ savegameDirectory = "d" })
     T.eq("149 S18: the settings file is written with schema 1.2.5", written, "1.2.5")
+end
+
+-- 6. Multiplayer: the two switches travel in the single event and in the join snapshot (before this they stopped at the server).
+do
+    local function sysWith(settings) g_NPCSystem = { settings = settings }; g_server = nil end
+    sysWith({ enableRelationshipSystem = true, relationshipDecay = true })
+    NPCSettingsSyncEvent.newSingle("enableRelationshipSystem", false):applySettings()
+    T.eq("149 S19: a single event turns the system switch off", g_NPCSystem.settings.enableRelationshipSystem, false)
+    NPCSettingsSyncEvent.newSingle("relationshipDecay", false):applySettings()
+    T.eq("149 S20: a single event turns the decay switch off", g_NPCSystem.settings.relationshipDecay, false)
+    NPCSettingsSyncEvent.newSingle("relationshipDecay", true):applySettings()
+    T.eq("149 S21: and back on", g_NPCSystem.settings.relationshipDecay, true)
+    -- the join snapshot through the wire (a queue stands in for the stream)
+    local q = {}
+    streamWriteUInt8 = function(_, v) q[#q + 1] = v end
+    streamWriteBool = function(_, v) q[#q + 1] = v end
+    streamWriteInt32 = function(_, v) q[#q + 1] = v end
+    streamWriteString = function(_, v) q[#q + 1] = v end
+    local i = 0
+    local function nxt() i = i + 1; return q[i] end
+    streamReadUInt8 = nxt; streamReadBool = nxt; streamReadInt32 = nxt; streamReadString = nxt
+    sysWith({ enabled = true, maxNPCs = 5, showNames = true, showNotifications = true, enableFavors = true, debugMode = false,
+        enableRelationshipSystem = false, relationshipDecay = false })
+    local bulk = { enabled = true, maxNPCs = 5, showNames = true, showNotifications = true, enableFavors = true, debugMode = false,
+        enableRelationshipSystem = false, relationshipDecay = false }
+    NPCSettingsSyncEvent.newBulk(bulk):writeStream(1, nil)
+    sysWith({ enableRelationshipSystem = true, relationshipDecay = true })   -- the joining client still has the defaults
+    local ev = NPCSettingsSyncEvent.emptyNew()
+    ev:readStream(1, nil)
+    T.eq("149 S22: the join snapshot carries the system switch", g_NPCSystem.settings.enableRelationshipSystem, false)
+    T.eq("149 S23: the join snapshot carries the decay switch", g_NPCSystem.settings.relationshipDecay, false)
+    T.eq("149 S24: the other snapshot fields still arrive", g_NPCSystem.settings.maxNPCs, 5)
+    -- what the server sends to a joining client
+    sysWith({ enabled = true, maxNPCs = 5, showNames = true, showNotifications = true, enableFavors = true, debugMode = false,
+        enableRelationshipSystem = false, relationshipDecay = false })
+    g_server = {}
+    local sent
+    NPCSettingsSyncEvent.sendAllToConnection({ sendEvent = function(_, e) sent = e end })
+    g_server = nil
+    T.eq("149 S25: the server's join snapshot holds both switches", sent and sent.bulkSettings
+        and tostring(sent.bulkSettings.enableRelationshipSystem) .. "/" .. tostring(sent.bulkSettings.relationshipDecay), "false/false")
 end
