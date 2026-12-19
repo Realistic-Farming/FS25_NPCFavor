@@ -223,3 +223,11 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] Daily interaction and gift caps now key on the game day (TimeHelper.getGameDay and environment.currentDay) instead of session runtime, so a cap resets at the game-day boundary. The TODO line rode in PR #150; this roadmap line is the catch-up.
 - [~] In game: owed. Give a gift until refused, sleep to the next day, gift again and it is accepted.
+
+## 2026-12-19: the loan favour is a loan (#149, R-178 and R-179)
+
+- [x] The "Loan me some money" favour has a 7 game day term counted from the handover, stored as a due time, and the repayment cannot be collected before it (the dialog, the F6 recovery Complete and the step loop all go through `completeFavor`). The money reward is interest at 5.625 percent a year (principal x rate x periods / 12, the term measured in periods of the running calendar), and the perfect bonus and the offer-help bonus never apply to it. The balance is checked again at the handover.
+- [x] One open loan per farm, and one period of game time before the same farm can take another from the same neighbour. A loan that expires after the handover repays the principal with no interest and no trust penalty; abandoning it after the handover forgives the debt; a loan that ends before the handover moves no money and costs no trust. Pay for field work stays flat.
+- [x] The handover time, the due time and the cooldowns are saved (XML and StateLedger). A save from before this change takes a due time one term after the load. The dialog shows the due day.
+- [~] Gaps: the due day is not added to the recovery (F6 management) list rows; the interest is rounded to whole money units; one period has no source (the decision names it); the four new texts are English in every language file.
+- [~] In game: the loan A/B is posted on the pull request. A save and reload run is owed until it is posted there.

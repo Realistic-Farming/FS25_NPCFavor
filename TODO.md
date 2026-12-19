@@ -201,3 +201,10 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 
 - [x] `NPCFavorRecovery.lua`: a resumed row with a step list is no longer stamped legacy; recovery Complete checks `completionEligible`; `NPCFavorSystem.lua`: the loan principal is repaid only when `loanAmountDeducted` is true. Bar `NPC-TR1-resume_complete_entry_point_test.lua`, battery `mutate_npc_tr1_resume_complete.py`.
 - [~] In game (owed): single player, accept a loan favour, `npcReset`, Resume then Complete.
+
+## 2026-12-19: the loan favour is a loan (#149)
+
+- [x] `NPCFavorSystem.lua`: loan terms (7 game days from the handover, interest 5.625 percent a year, no perfect bonus), the due-time gate in `completeFavor`, the balance check at the handover, expiry repays and abandon forgives with no trust penalty, one open loan per farm and a one-period cooldown per farm and neighbour. `NPCPersonDialog.lua`, `NPCPersonDialogEvents.lua`, `NPCDialog.lua`: the due day. `NPCSystem.lua`, `NPCFavorRecovery.lua`: the due time and the cooldowns in the save. Bar `NPC-149-loan_terms_entry_point_test.lua`, battery `mutate_npc_149_loan_terms.py`.
+- [~] In game: save and reload with a loan out and a cooldown running.
+- [ ] Known gap: the F6 recovery list rows do not show the due day.
+- [ ] Known gap: the four new texts are English in every language file.

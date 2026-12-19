@@ -448,6 +448,9 @@
 		<text name="npc_dialog_refused_far" text="Kamu terlalu jauh untuk melakukan itu."/>
 		<text name="npc_dialog_refused_farm" text="Kamu harus berada di pertanian untuk melakukan itu."/>
 		<text name="npc_dialog_refused_stale" text="Tawaran itu berubah. Biar kulihat lagi."/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d at %02d:00"/>
 		<text name="npc_dialog_refused_request_reuse" text="Permintaan itu sudah dijawab dengan cara lain."/>
 		<text name="npc_dialog_refused_relationship" text="Tetangga ini belum cukup mengenalmu."/>
 		<text name="npc_dialog_refused_not_ready" text="Pekerjaan itu belum siap ditutup."/>

@@ -1,4 +1,4 @@
---!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCFavorSystem.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua
 -- RSF-F220 v1.0: expiring one favor must not delete another valid favor.
 --
 -- Runs the real NPCFavorSystem:update and the real failFavor / getFavorById /
