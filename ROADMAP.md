@@ -9,6 +9,7 @@
 
 ## Recently merged
 
+- **2026-12-10** A neighbour no longer works, flips or treats a field that holds a contract (NPC-T2): the land rule refuses an unowned parcel while a contract that the game can still delete or fail (offered, preparing or running) sits on it, so the offered contract is not deleted by the borrow and a contracted field is not ploughed or harvested. The refusal lasts only while the contract exists; the neighbour keeps the parcel and works it again after. In-game check: one probe on a real contract field, see the PR.
 - **2026-12-12** A favor owns a copy of its reward (NPC-E1): the 15 percent bonus for offering help was written into the reward table shared by every favor of that type, so each offer made every later favor of the type, for every neighbour, pay 15 percent more again (a transport favor offered four times paid 75 percent more, compounding). A favor now holds its own copy, also when restored from a save. In-game check pending.
 - **2026-11-15** Favor pop-ups reach the players they belong to (multiplayer): "New: ... needs help", "Step N done", "Done", "Failed", "Cancelled", "Perfect" and "Favor accepted" were raised on the host's own screen only, so a joined player on a dedicated server saw none of them. The host now sends each pop-up to the connected players of the farm that owns the favor, worded in the receiving player's own language; an offer nobody owns yet goes to every player who has a farm, and companion work goes to its owning and its addressed farm. The host's own screen follows the same audience, so it no longer shows another farm's pop-ups. In-game check pending.
 - **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): the host now accepts the exact pending offer the player selected. Before this, every accept was refused with "That offer changed. Let me look again." whenever a neighbour held two pending offers, which the random generator makes once its cooldown has run, so neither offer could be taken. Offers a neighbour holds one at a time are unchanged. In-game check pending.
@@ -217,3 +218,22 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 
 - [x] A favour paused because its person went waiting (for example after `npcReset`) and then resumed by its owner could be completed at once from the F6 dialog with no step done, and a loan favour paid back the 5,000 it never lent. Resume now keeps ordinary work ordinary, Complete from the recovery path needs the same step check as the dialog, and the loan principal is repaid only when it was lent.
 - [~] In game: owed until the A/B on latest development is posted on the pull request.
+
+## 2026-12-15: daily caps follow the game day (#150)
+
+- [x] Daily interaction and gift caps now key on the game day (TimeHelper.getGameDay and environment.currentDay) instead of session runtime, so a cap resets at the game-day boundary. The TODO line rode in PR #150; this roadmap line is the catch-up.
+- [~] In game: owed. Give a gift until refused, sleep to the next day, gift again and it is accepted.
+
+## 2026-12-19: the loan favour is a loan (#149, R-178 and R-179)
+
+- [x] The "Loan me some money" favour has a 7 game day term counted from the handover, stored as a due time, and the repayment cannot be collected before it (the dialog, the F6 recovery Complete and the step loop all go through `completeFavor`). The money reward is interest at 5.625 percent a year (principal x rate x periods / 12, the term measured in periods of the running calendar), and the perfect bonus and the offer-help bonus never apply to it. The balance is checked again at the handover.
+- [x] One open loan per farm, and one period of game time before the same farm can take another from the same neighbour. A loan that expires after the handover repays the principal with no interest and no trust penalty; abandoning it after the handover forgives the debt; a loan that ends before the handover moves no money and costs no trust. Pay for field work stays flat.
+- [x] The handover time, the due time and the cooldowns are saved (XML and StateLedger). A save from before this change takes a due time one term after the load. The dialog shows the due day.
+- [~] Gaps: the due day is not added to the recovery (F6 management) list rows; the interest is rounded to whole money units; one period has no source (the decision names it); the four new texts are English in every language file.
+- [~] In game: the loan A/B is posted on the pull request. A save and reload run is owed until it is posted there.
+
+## 2026-12-19: the relationship switches work (#149, R-178 and R-179)
+
+- [x] "Enable Relationship System" off means trust is inert: no gains, no losses (favours, the daily talk, gifts), no decay of player trust or neighbour pairs, and a neighbour's own gift does nothing. A gift that is refused is not charged.
+- [x] "Relationship Decay" is wired as labelled: off stops the two decays, on keeps them. The default is on, which is what the game always did. Settings files from before schema 1.2.5 saved the switch as off while it did nothing, so that saved value resets to on once.
+- [~] Gaps: the admin direct trust edit is not a gameplay path and is left alone; the settings panel texts are unchanged.

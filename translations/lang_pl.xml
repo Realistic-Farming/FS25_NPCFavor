@@ -447,6 +447,9 @@
 		<text name="npc_dialog_refused_farm" text="Musisz być na farmie, by to zrobić."/>
 		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Ta oferta się zmieniła. Pozwól, że spojrzę jeszcze raz."/>
+		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
+		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
+		<text name="npc_favor_loan_due_btn" text="Repayment due day %d at %02d:00"/>
 		<text name="npc_dialog_refused_request_reuse" text="Na tę prośbę udzielono już innej odpowiedzi."/>
 		<text name="npc_dialog_refused_relationship" text="Ten sąsiad jeszcze nie zna cię wystarczająco dobrze."/>
 		<text name="npc_dialog_refused_not_ready" text="Tej pracy nie da się jeszcze zamknąć."/>

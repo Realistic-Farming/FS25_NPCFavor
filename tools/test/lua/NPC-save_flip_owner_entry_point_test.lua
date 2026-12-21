@@ -1,5 +1,5 @@
 -- NPC Favor: a save written during a field job must not keep the borrowed owner.
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
 --
 -- The base game writes the farmland file inside FSCareerMissionInfo:saveToXMLFile
 -- (FSCareerMissionInfo.lua:364, FarmlandManager:saveToXMLFile writes

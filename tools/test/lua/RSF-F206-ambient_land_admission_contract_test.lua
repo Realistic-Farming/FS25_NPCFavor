@@ -1,5 +1,5 @@
 -- RSF-F206: ambient land admission contract.
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua
 --
 -- Ported from the certified design bar (Office Tyson/mods/FS25_NPCFavor/
 -- RSF-F206-ambient_land_identity_spec_test.lua) against the BUILT source.
