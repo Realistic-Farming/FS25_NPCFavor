@@ -1,4 +1,4 @@
---!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua
 -- NPC-E1: a favor's reward is its own copy. The player-initiated 15 percent bonus must not
 -- change the shared favor type table that every later favor of that type is built from.
 -- Entry: the real NPCFavorSystem:generateFavorForNPC(npc, true) (the dialog's "offer help").

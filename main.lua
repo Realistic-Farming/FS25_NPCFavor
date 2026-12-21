@@ -101,6 +101,7 @@ if modDirectory then
     source(modDirectory .. "src/scripts/NPCPersonRoster.lua")
     source(modDirectory .. "src/scripts/NPCRelationshipManager.lua")
     source(modDirectory .. "src/scripts/NPCFavorSystem.lua")
+    source(modDirectory .. "src/scripts/NPCFavorLoan.lua")
     source(modDirectory .. "src/scripts/NPCFavorRecovery.lua")
     source(modDirectory .. "src/scripts/NPCCompanionContribution.lua")
     source(modDirectory .. "src/scripts/NPCFavorFlash.lua")

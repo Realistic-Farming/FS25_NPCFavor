@@ -32,7 +32,7 @@
 -- from the same selector record through getWorkPattern; its rows P1 to P4 are the
 -- entry-point bar for that walk.
 --
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCLandAdmission.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/events/NPCInteractionEvent.lua, src/NPCSystem.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua
 
 local A = NPCLandAdmission
 
