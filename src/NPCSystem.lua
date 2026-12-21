@@ -5736,9 +5736,9 @@ function NPCSystem:serverAcceptFavor(npc, farmId, selection)
     end
     if record.rewardPaidPresent ~= true or record.rewardPaid ~= false then return false, "npc_dialog_refused_stale" end
 
-    local accepted = fav:acceptFavorForNPC(npc.id, farmId, record)
+    local accepted, refusal = fav:acceptFavorForNPC(npc.id, farmId, record)
     if accepted ~= record then
-        return false, "npc_dialog_refused_stale"
+        return false, refusal or "npc_dialog_refused_stale"
     end
     self.syncDirty = true
     return true, "npc_dialog_accepted", record
@@ -5776,6 +5776,12 @@ function NPCSystem:serverCompleteFavor(npc, farmId, selection)
     -- never accepted; an unfinished travel or task step is not a success.
     local eligible, step = NPCPersonDialog.completionEligible(record)
     if not eligible then
+        return false, "npc_dialog_refused_not_ready"
+    end
+    -- NPCFavor #149: a loan's repayment is not collectable before its due time,
+    -- also through the awaiting-confirmation condition.
+    if NPCFavorSystem ~= nil and NPCFavorSystem.loanCollectionRefused ~= nil
+        and NPCFavorSystem.loanCollectionRefused(record) then
         return false, "npc_dialog_refused_not_ready"
     end
     local clearedConfirmation, markedStep = false, nil
@@ -6161,6 +6167,14 @@ function NPCSystem.writeFavorRecordXML(xmlFile, key, flat)
     writePresent("repaymentCollected", flat.repaymentCollected, flat.repaymentCollectedPresent, setBool)
     writePresent("loanAmountDeducted", flat.loanAmountDeducted, flat.loanAmountDeductedPresent, setBool)
     writePresent("loanAmount", flat.loanAmount, flat.loanAmountPresent, setFloat)
+    -- NPCFavor #149: game times in whole ms, as text so the value is exact
+    -- (a float32 loses about 8 s at game day 1000).
+    if xmlIsNumber(flat.loanHandoverTime) then
+        xmlFile:setString(key .. "#loanHandoverTime", string.format("%.0f", flat.loanHandoverTime))
+    end
+    if xmlIsNumber(flat.loanDueTime) then
+        xmlFile:setString(key .. "#loanDueTime", string.format("%.0f", flat.loanDueTime))
+    end
     writePresent("taskFieldId", flat.taskFieldId, flat.taskFieldIdPresent, setInt)
     writePresent("originalOwnerFarmId", flat.originalOwnerFarmId, flat.originalOwnerFarmIdPresent, setInt)
 
@@ -6255,6 +6269,11 @@ function NPCSystem.readFavorRecordXML(xmlFile, key)
     readPresent("repaymentCollected", getBool)
     readPresent("loanAmountDeducted", getBool)
     readPresent("loanAmount", getFloat)
+    for _, name in ipairs({"loanHandoverTime", "loanDueTime"}) do
+        if xmlFile:hasProperty(key .. "#" .. name) then
+            flat[name] = tonumber(xmlFile:getString(key .. "#" .. name, ""))
+        end
+    end
     readPresent("taskFieldId", getInt)
 
     if schema ~= nil then
@@ -6551,6 +6570,17 @@ function NPCSystem:_doSaveToXMLFile(missionInfo)
         xmlFile:setInt(NPC_SAVE_ROOT .. "#nextFavorId", state.nextFavorId)
     end
 
+    -- NPCFavor #149: the loan cooldowns, one entry per (farm, neighbour); the
+    -- end time is whole game ms written as text so it is exact.
+    for i, e in ipairs(state.loanCooldowns or {}) do
+        if xmlIsNumber(e.farmId) and xmlIsNumber(e.npcId) and xmlIsNumber(e.untilTime) then
+            local key = string.format(NPC_SAVE_ROOT .. ".loanCooldowns.entry(%d)", i - 1)
+            xmlFile:setInt(key .. "#farmId", e.farmId)
+            xmlFile:setInt(key .. "#npcId", e.npcId)
+            xmlFile:setString(key .. "#until", string.format("%.0f", e.untilTime))
+        end
+    end
+
     -- Every retained person, live and waiting, through the shared row shape.
     for npcIndex, d in ipairs(state.npcs) do
         NPCSystem.writePersonRowXML(xmlFile, string.format(NPC_SAVE_ROOT .. ".npcs.npc(%d)", npcIndex - 1), d)
@@ -6766,6 +6796,18 @@ function NPCSystem:readSavedStateFromXML(missionInfo)
     xmlFile:iterate(NPC_SAVE_ROOT .. ".recoveryFavors.favor", function(_, favorKey)
         data.recoveryFavors[#data.recoveryFavors + 1] = NPCSystem.readFavorRecordXML(xmlFile, favorKey)
     end)
+    -- NPCFavor #149: loan cooldowns; absent in a save from before them.
+    data.loanCooldowns = {}
+    xmlFile:iterate(NPC_SAVE_ROOT .. ".loanCooldowns.entry", function(_, entryKey)
+        local untilTime = tonumber(xmlFile:getString(entryKey .. "#until", ""))
+        if untilTime ~= nil then
+            data.loanCooldowns[#data.loanCooldowns + 1] = {
+                farmId = xmlFile:getInt(entryKey .. "#farmId", 0),
+                npcId = xmlFile:getInt(entryKey .. "#npcId", 0),
+                untilTime = untilTime,
+            }
+        end
+    end)
     xmlFile:iterate(NPC_SAVE_ROOT .. ".npcRelationships.rel", function(_, relKey)
         local r = {
             key = xmlFile:getString(relKey .. "#key", ""),
@@ -6960,6 +7002,10 @@ function NPCSystem:restoreFavorsFromState(data)
     if type(data) == "table" and NPCFarmIdentity.isInteger(data.nextFavorId) and data.nextFavorId >= 1 then
         staging.savedNextId = data.nextFavorId
     end
+    -- NPCFavor #149: the saved loan cooldowns, applied with the snapshot.
+    if type(data) == "table" and type(data.loanCooldowns) == "table" then
+        staging.savedLoanCooldowns = data.loanCooldowns
+    end
     local ok, err = pcall(function()
         if type(data) == "table" then
             for _, f in ipairs(data.favors or {}) do
@@ -7033,6 +7079,7 @@ function NPCSystem:serializeState()
         state.favors = self._ledgerOriginalState.favors
         state.recoveryFavors = self._ledgerOriginalState.recoveryFavors
         state.nextFavorId = self._ledgerOriginalState.nextFavorId
+        state.loanCooldowns = self._ledgerOriginalState.loanCooldowns
     end
 
     -- Every retained person, live and waiting, in number order; presences are
@@ -7053,6 +7100,7 @@ function NPCSystem:serializeState()
             end
         end
         state.nextFavorId = self.favorSystem._nextFavorId
+        state.loanCooldowns = self.favorSystem:exportLoanCooldowns()
         state.recoveryFavors = {}
         for _, favor in ipairs(self.favorSystem:getRecoveryFavors() or {}) do
             state.recoveryFavors[#state.recoveryFavors + 1] = self.favorSystem:exportFavorRecord(favor)
