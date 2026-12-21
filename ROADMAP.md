@@ -231,3 +231,9 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 - [x] The handover time, the due time and the cooldowns are saved (XML and StateLedger). A save from before this change takes a due time one term after the load. The dialog shows the due day.
 - [~] Gaps: the due day is not added to the recovery (F6 management) list rows; the interest is rounded to whole money units; one period has no source (the decision names it); the four new texts are English in every language file.
 - [~] In game: the loan A/B is posted on the pull request. A save and reload run is owed until it is posted there.
+
+## 2026-12-19: the relationship switches work (#149, R-178 and R-179)
+
+- [x] "Enable Relationship System" off means trust is inert: no gains, no losses (favours, the daily talk, gifts), no decay of player trust or neighbour pairs, and a neighbour's own gift does nothing. A gift that is refused is not charged.
+- [x] "Relationship Decay" is wired as labelled: off stops the two decays, on keeps them. The default is on, which is what the game always did. Settings files from before schema 1.2.5 saved the switch as off while it did nothing, so that saved value resets to on once.
+- [~] Gaps: the admin direct trust edit is not a gameplay path and is left alone; the settings panel texts are unchanged.

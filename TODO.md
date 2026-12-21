@@ -208,3 +208,8 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [~] In game: save and reload with a loan out and a cooldown running.
 - [ ] Known gap: the F6 recovery list rows do not show the due day.
 - [ ] Known gap: the four new texts are English in every language file.
+
+## 2026-12-19: the relationship switches work (#149)
+
+- [x] `NPCRelationshipManager.lua`: `isRelationshipSystemOn` and `isRelationshipDecayOn`, gates in `updateRelationship`, both decays and `checkNPCGiftGiving`. `NPCSettings.lua`: decay default on, schema 1.2.5, reset of an older saved off. Bar `NPC-149-relationship_switches_entry_point_test.lua`, battery `mutate_npc_149_relationship_switches.py`.
+- [ ] Known gap: the admin direct trust edit (`setRelationshipDirect`) is not gated.
