@@ -220,3 +220,9 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] Bar `tools/test/lua/NPC-155-skipped_save_keeps_xml_test.lua` (38 rows); battery `tools/test/mutate_npc_155_skipped_save_keeps_xml.py` (11 of 11).
 - [~] In game and multiplayer not tested.
 - [ ] A save before the system is initialised returns without writing; nothing was read, so nothing to carry. Not part of this change.
+
+## 2026-12-22: npcDeleteVehicle deletes only the mod's own vehicles (#154)
+
+- [x] `src/NPCSystem.lua`: `isNPCCombo` (root and every part carry `isNPCVehicle`) gates the nearest-vehicle search of `consoleCommandDeleteNearestVehicle`; the answer for nothing found says "No NPC vehicle". `src/settings/NPCFavorGUI.lua`: the command's two descriptions say "NPC vehicle".
+- [x] Bar `tools/test/lua/NPC-154-delete_vehicle_npc_only_test.lua` (17 rows); battery `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` (10 of 10).
+- [~] In game not tested.
