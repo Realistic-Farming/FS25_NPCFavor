@@ -6504,6 +6504,38 @@ local function writeOpaqueRowXML(xmlFile, key, raw)
     end
 end
 
+--- A skipped save must not take npc_favor.xml out of the savegame. The engine writes each save into a new folder
+--- that holds only what the mods wrote in that save, and that folder replaces the old one, so a file that is not
+--- written is gone after the save. This copies the file that was read at load, as it is, into the folder being
+--- saved. Returns the words the log line uses for what happened; it never raises.
+function NPCSystem:_keepSavedXml(savegameDirectory)
+    local source = self._savedXmlPath
+    local target = savegameDirectory .. "/" .. NPC_SAVE_FILE
+    if source == nil then
+        return "was not read at load, so there is nothing to carry over"
+    end
+    if source == target then
+        return "is already in this save"
+    end
+    local ok, result = pcall(function()
+        if type(fileExists) ~= "function" or type(copyFile) ~= "function" then
+            return "could not be carried over (this game version has no file copy)"
+        end
+        if not fileExists(source) then
+            return "was not found at load, so there is nothing to carry over"
+        end
+        copyFile(source, target, true)
+        if not fileExists(target) then
+            return "could not be carried over (the copy is not in the save folder)"
+        end
+        return "was carried into this save unchanged"
+    end)
+    if not ok then
+        return "could not be carried over (" .. tostring(result) .. ")"
+    end
+    return result
+end
+
 function NPCSystem:saveToXMLFile(missionInfo)
     -- No flip restore here. This function is appended to the base save, which has
     -- already written farmland.xml, so a restore here cannot change the file and
@@ -6530,22 +6562,23 @@ function NPCSystem:_doSaveToXMLFile(missionInfo)
 
     -- RSF-F357: the gate is the selected-state readiness, not npcCount. A
     -- waiting-only roster, an empty roster with held work and an empty roster
-    -- with an allocated high-water mark all persist. WAITING or FAILED leaves
-    -- the existing file exactly as it was.
+    -- with an allocated high-water mark all persist. WAITING or FAILED writes
+    -- nothing new and carries the file that was read at load into this save.
     if self.people == nil or not self.people:isReady() then
-        print(string.format("[NPC Favor] Save skipped: person load state is %s; npc_favor.xml left untouched",
-            tostring(self.people and self.people:getLoadState())))
+        print(string.format("[NPC Favor] Save skipped: person load state is %s; npc_favor.xml %s",
+            tostring(self.people and self.people:getLoadState()), self:_keepSavedXml(savegameDirectory)))
         self:notifyPersonLoadFailed()
         return
     end
 
     -- RSF-F148: never overwrite the safety copy until the selected favor
-    -- snapshot is installed. A FAILED or still-WAITING load leaves the file
-    -- exactly as it was so the fallback is still there next load. The player
-    -- is told (once per session) that NPC progress is not being saved to XML.
+    -- snapshot is installed. A FAILED or still-WAITING load carries the file
+    -- that was read into this save, as it is, so the fallback is still there
+    -- next load. The player is told (once per session) that NPC progress is
+    -- not being saved to XML.
     if self.favorSystem and self.favorSystem.isFavorLoadReady and not self.favorSystem:isFavorLoadReady() then
-        print(string.format("[NPC Favor] Save skipped: favor load state is %s; npc_favor.xml left untouched",
-            tostring(self.favorSystem:getFavorLoadState())))
+        print(string.format("[NPC Favor] Save skipped: favor load state is %s; npc_favor.xml %s",
+            tostring(self.favorSystem:getFavorLoadState()), self:_keepSavedXml(savegameDirectory)))
         self:notifyFavorLoadFailed()
         return
     end
@@ -6836,6 +6869,12 @@ end
 --- ONLY: a pure client keeps its receive-only state.
 function NPCSystem:runPersonLoad(missionInfo)
     if not self.isServer or self.people == nil then return false end
+    -- Where npc_favor.xml lives in the folder this game was loaded from, remembered on the first call (a later
+    -- call can come after a save, with the folder that save wrote), whether or not the file is read: a save that
+    -- is skipped carries it over from here (_keepSavedXml), and a StateLedger that has not delivered never reads it.
+    if self._savedXmlPath == nil and missionInfo ~= nil and missionInfo.savegameDirectory ~= nil then
+        self._savedXmlPath = missionInfo.savegameDirectory .. "/" .. NPC_SAVE_FILE
+    end
     if not self.people:isWaiting() then return false end
 
     local source, block = nil, nil
