@@ -27,7 +27,6 @@ FILES = {
     "cc":   os.path.join(ROOT, "src", "scripts", "NPCCompanionContribution.lua"),
     "fs":   os.path.join(ROOT, "src", "scripts", "NPCFavorSystem.lua"),
     "pd":   os.path.join(ROOT, "src", "scripts", "NPCPersonDialog.lua"),
-    "gate": os.path.join(ROOT, "src", "utils", "NPCReleaseGate.lua"),
     "ev":   os.path.join(ROOT, "src", "events", "NPCInteractionEvent.lua"),
 }
 BARS = ["NPC-204-host_core_entry_point_test.lua"]
@@ -68,11 +67,6 @@ MUTATIONS = [
      [("                self:closeContributionNoFault(favor, \"lapsed\")\n",
        "                self:failFavor(favor.id, \"time_expired\")\n", 1)],
      "3.7: an unanswered offer lapses through the penalised failure writer", "F5, F6"),
-
-    ("gate-fails-open", "gate",
-     [("    return NPCReleaseGate.isReleased(systemId, NPCReleaseGate.liveOptIn(settings) == true)\n",
-       "    local optIn = NPCReleaseGate.liveOptIn(settings)\n    if optIn == nil then return true end\n    return NPCReleaseGate.isReleased(systemId, optIn)\n", 1)],
-     "3.7: an unreadable opt-in opens the work surface", "O2"),
 
     ("lock-keeps-pending-offers", "cc",
      [("                if favor.status == \"pending\" then self:closeContributionNoFault(favor, \"surface_locked\") end\n", "", 1)],

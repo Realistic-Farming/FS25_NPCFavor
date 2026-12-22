@@ -80,7 +80,6 @@ if modDirectory then
     source(modDirectory .. "src/utils/TimeHelper.lua")
     source(modDirectory .. "src/utils/NPCFarmIdentity.lua")
     source(modDirectory .. "src/utils/NPCLandAdmission.lua")
-    source(modDirectory .. "src/utils/NPCReleaseGate.lua")
 
     -- Configuration & settings
     source(modDirectory .. "src/settings/NPCConfig.lua")
