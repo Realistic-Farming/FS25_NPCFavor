@@ -213,3 +213,10 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 
 - [x] `NPCRelationshipManager.lua`: `isRelationshipSystemOn` and `isRelationshipDecayOn`, gates in `updateRelationship`, both decays and `checkNPCGiftGiving`. `NPCSettings.lua`: decay default on, schema 1.2.5, reset of an older saved off. Bar `NPC-149-relationship_switches_entry_point_test.lua`, battery `mutate_npc_149_relationship_switches.py`.
 - [ ] Known gap: the admin direct trust edit (`setRelationshipDirect`) is not gated.
+
+## 2026-12-22: a skipped save keeps npc_favor.xml (#155)
+
+- [x] `src/NPCSystem.lua`: `runPersonLoad` remembers the path of `npc_favor.xml` in the load folder; `_keepSavedXml` copies it into the save folder when the save is skipped (person or favour load WAITING or FAILED); the skipped-save log lines say what happened.
+- [x] Bar `tools/test/lua/NPC-155-skipped_save_keeps_xml_test.lua` (38 rows); battery `tools/test/mutate_npc_155_skipped_save_keeps_xml.py` (11 of 11).
+- [~] In game and multiplayer not tested.
+- [ ] A save before the system is initialised returns without writing; nothing was read, so nothing to carry. Not part of this change.
