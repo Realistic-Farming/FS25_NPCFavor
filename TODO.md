@@ -226,3 +226,9 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] `src/NPCSystem.lua`: `isNPCCombo` (root and every part carry `isNPCVehicle`) gates the nearest-vehicle search of `consoleCommandDeleteNearestVehicle`; the answer for nothing found says "No NPC vehicle". `src/settings/NPCFavorGUI.lua`: the command's two descriptions say "NPC vehicle".
 - [x] Bar `tools/test/lua/NPC-154-delete_vehicle_npc_only_test.lua` (17 rows); battery `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` (10 of 10).
 - [~] In game not tested.
+
+## 2026-12-22: the NPC-204 save and load bench loads again (follow-up to #154)
+
+- [x] `src/NPCSystem.lua`: `isNPCCombo` is `NPCSystem.isNPCCombo`, not a file-level local (the bench harness chunk was over Lua's 200 locals). `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` follows the new name.
+- [x] The 19 benches that load `NPCSystem.lua` pass (1999 rows).
+- [ ] Optional: scope each declared file in the harness, as Soil's runner does. Not part of this change.
