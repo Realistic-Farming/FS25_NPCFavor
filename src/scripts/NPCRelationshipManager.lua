@@ -270,6 +270,8 @@ end
 -- @param npc2  Second NPC data table
 -- @param interactionType  "socialize", "work", "gather"
 function NPCRelationshipManager:updateNPCNPCRelationship(npc1, npc2, interactionType)
+    -- NPCFavor #149: system off means the neighbour pairs do not move either.
+    if not self:isRelationshipSystemOn() then return end
     if not npc1 or not npc2 then return end
     -- RSF-F357: a tie is between two live durable people; no presence takes part.
     if not self:isPersonActionable(npc1) or not self:isPersonActionable(npc2) then return end
@@ -318,7 +320,25 @@ function NPCRelationshipManager:isPersonActionable(npc)
     return npc.isActive ~= false
 end
 
+--- NPCFavor #149: the "Enable Relationship System" switch. Off means trust is inert: no gains, no
+--- losses, no decay. A missing setting counts as on, the same as the default.
+function NPCRelationshipManager:isRelationshipSystemOn()
+    local s = self.npcSystem and self.npcSystem.settings
+    return not (s ~= nil and s.enableRelationshipSystem == false)
+end
+
+--- NPCFavor #149: the "Relationship Decay" switch (only meaningful while the system is on).
+function NPCRelationshipManager:isRelationshipDecayOn()
+    if not self:isRelationshipSystemOn() then return false end
+    local s = self.npcSystem and self.npcSystem.settings
+    return not (s ~= nil and s.relationshipDecay == false)
+end
+
 function NPCRelationshipManager:updateRelationship(npcId, change, reason)
+    -- NPCFavor #149: system off means no trust change of any kind (gifts, favours, daily talk).
+    if not self:isRelationshipSystemOn() then
+        return false
+    end
     local npc = self:getNPCById(npcId)
     if not npc then
         return false
@@ -493,9 +513,21 @@ function NPCRelationshipManager:setRelationshipDirect(npcId, delta)
     return true, newValue
 end
 
+--- The day key of the daily caps (one interaction, a few gifts per NPC per day).
+-- It is the GAME day (environment.currentDay), so a cap resets when the in-game day
+-- rolls over at any game speed. g_currentMission.time is session-runtime
+-- milliseconds, not game time: keyed on it a "day" was 24 real hours of play.
+-- With no environment yet the day stays 1 (the caps hold), never a runtime value.
+function NPCRelationshipManager:getCapDay()
+    if TimeHelper and TimeHelper.getGameDay then
+        return TimeHelper.getGameDay()
+    end
+    local env = g_currentMission and g_currentMission.environment
+    return (env and env.currentDay) or 1
+end
+
 function NPCRelationshipManager:canApplyRelationshipChange(npcId, reason, change)
-    local currentTime = g_currentMission.time
-    local day = math.floor(currentTime / (24 * 60 * 60 * 1000))
+    local day = self:getCapDay()
     
     -- Initialize trackers for this NPC if needed
     if not self.dailyInteractionTracker[npcId] then
@@ -844,8 +876,7 @@ function NPCRelationshipManager:giveGiftToNPC(npcId, giftType, giftValue)
     end
 
     -- Check daily gift limit
-    local currentTime = g_currentMission.time
-    local day = math.floor(currentTime / (24 * 60 * 60 * 1000))
+    local day = self:getCapDay()
     
     if not self.giftTracker[npcId] then
         self.giftTracker[npcId] = {day = day, count = 0}
@@ -1004,6 +1035,8 @@ end
 --- 4k: Check if any best-friend NPC wants to give the player a gift.
 -- Only happens for relationships >= 75, with a small daily chance.
 function NPCRelationshipManager:checkNPCGiftGiving()
+    -- NPCFavor #149: the neighbour's gift is a trust gain; with the system off it does not happen.
+    if not self:isRelationshipSystemOn() then return end
     self._giftCheckDay = self._giftCheckDay or 0
     local currentDay = 1
     if TimeHelper and TimeHelper.getGameDay then
@@ -1080,7 +1113,8 @@ function NPCRelationshipManager:cleanupExpiredData()
     -- Passive player-NPC relationship decay: -0.5 per in-game day for inactive NPCs
     -- Only applies to relationships above 25 (neutral), preventing decay below baseline
     -- Note: cleanupExpiredData() is called once per 60 real seconds from update()
-    for _, npc in ipairs(self.npcSystem.activeNPCs) do
+    local decayOn = self:isRelationshipDecayOn()
+    for _, npc in ipairs(decayOn and self.npcSystem.activeNPCs or {}) do
         if npc.isActive and npc.relationship and npc.relationship > 25 then
             local lastInteraction = npc.lastGreetingTime or 0
             local timeSince = currentTime - lastInteraction
@@ -1094,7 +1128,7 @@ function NPCRelationshipManager:cleanupExpiredData()
     end
 
     -- NPC-NPC relationship decay: idle pairs slowly drift toward neutral (50)
-    if self.npcRelationships then
+    if self.npcRelationships and decayOn then
         for key, rel in pairs(self.npcRelationships) do
             local timeSince = currentTime - (rel.lastInteraction or 0)
             local threeDays = 3 * 24 * 60 * 60 * 1000

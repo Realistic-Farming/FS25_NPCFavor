@@ -9,6 +9,12 @@ This TODO reflects the **honest current state** of the mod. The "Done" block bel
 
 ## Recently merged
 
+- **2026-12-12** Daily interaction and gift caps follow the game day, not 24 real hours of session runtime (NPC-T7). In-game owed: give a gift to a neighbour until refused, sleep to the next day, gift again and it is accepted; before this it stayed refused until a reload.
+- **2026-12-10** Neighbours skip fields with a contract (NPC-T2). Not done, by design (next steps): the flip itself still takes the parcel for farm 1 (NPC-T1), helper slots (NPC-E4), trust per farm (NPC-E5), the billing marker (NPC-E7), favour durations (NPC-A3).
+- **2026-12-12** A favor owns a copy of its reward (NPC-E1). In-game owed: offer help to two neighbours for the same favor type; each favor shows one 15 percent bonus, and an ordinary favor of that type afterwards pays the base reward.
+- **2026-11-15** Favor pop-ups reach the owning farm's players. In-game owed: on a dedicated server, one player accepts a favor; that player and a second player of the same farm both see "Favor accepted", then the green "Step N done" when the first walks to a spot and "Done" at the end; a player of another farm sees none of these.
+- **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): a neighbour who holds two pending offers no longer refuses both. In-game owed: with one neighbour holding two pending offers, accept the second one listed, then the first; each accepts without "That offer changed".
+- **2026-11-15** Favor step progress counts the players of the owning farm: on a dedicated server a joined player walking to a favor's spot now completes the step and the arrow moves on. In-game owed: on a dedicated server, accept a favor that has map spots (for example a harvest favor), walk to the first spot; the favor's progress rises and its arrow moves to the next spot. Still owed, separate: the favor pop-ups do not reach a joined player.
 - **2026-08-15** Esc framework table freeze (NPC Favor guest, #87): shared grid restated per show; 1.2.7.66. In-game owed: the table keeps its columns after visiting another Esc guest in the same session.
 
 ---
@@ -173,3 +179,63 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 
 - [x] 14 garbled title and description lines decoded back to the text already decided; nothing else touched.
 - [~] In game (owed): TESTING row 480.
+
+## 2026-10-14: keyboard defaults (Wizard, #132)
+
+- [x] `modDesc.xml`: FAVOR_MENU on Right Shift + 6, NPC_INTERACT on Right Ctrl + N, NPC_TOGGLE_HUD on KEY_backquote; `src/scripts/NPCInteractionUI.lua` reads the live key through `src/utils/NpcLiveKeyLabel.lua` (new, sourced in `main.lua`); the 26 translation files.
+- [~] In game (owed): TESTING row 536.
+
+## 2026-10-14: build packaging (MAINTENANCE row 311)
+
+- [x] `build.py`: keeps `.git`, `.github/`, `docs/`, the Markdown files and the Python helpers under `translations/` out of the zip. Every build shipped the repo's docs and tooling to players; nothing in the mod loads any of them.
+- [x] Built from a worktree before and after this change: development's zip had 114 entries, 23 of them `.git`, `.github/`, `docs/`, the Markdown files and `translations/*.py`; this branch's has 91, with exactly those 23 removed, every other entry byte-identical (CRC), nothing added.
+- Build tooling only, no in-game check (TESTING row 573).
+
+## 2026-12-11: save during a field job (#146)
+
+- [x] `NPCSystem:writeFarmlandWithOriginalOwners`, hooked on `FarmlandManager.saveToXMLFile` in `main.lua`; `NPCSystem:saveToXMLFile` no longer restores the flips after the base write. 1841 offline assertions pass, a 14 mutant battery is all killed, one in-game A/B.
+- [~] Owed: a full tractor job through a save, multiplayer, and a reload of the written file.
+- [ ] Known gap: a save already written with a leaked owner stays wrong; nothing repairs it on load.
+
+## 2026-12-13: resume then complete with no step done (#153)
+
+- [x] `NPCFavorRecovery.lua`: a resumed row with a step list is no longer stamped legacy; recovery Complete checks `completionEligible`; `NPCFavorSystem.lua`: the loan principal is repaid only when `loanAmountDeducted` is true. Bar `NPC-TR1-resume_complete_entry_point_test.lua`, battery `mutate_npc_tr1_resume_complete.py`.
+- [~] In game (owed): single player, accept a loan favour, `npcReset`, Resume then Complete.
+
+## 2026-12-19: the loan favour is a loan (#149)
+
+- [x] `NPCFavorSystem.lua`: loan terms (7 game days from the handover, interest 5.625 percent a year, no perfect bonus), the due-time gate in `completeFavor`, the balance check at the handover, expiry repays and abandon forgives with no trust penalty, one open loan per farm and a one-period cooldown per farm and neighbour. `NPCPersonDialog.lua`, `NPCPersonDialogEvents.lua`, `NPCDialog.lua`: the due day. `NPCSystem.lua`, `NPCFavorRecovery.lua`: the due time and the cooldowns in the save. Bar `NPC-149-loan_terms_entry_point_test.lua`, battery `mutate_npc_149_loan_terms.py`.
+- [~] In game: save and reload with a loan out and a cooldown running.
+- [ ] Known gap: the F6 recovery list rows do not show the due day.
+- [ ] Known gap: the four new texts are English in every language file.
+
+## 2026-12-19: the relationship switches work (#149)
+
+- [x] `NPCRelationshipManager.lua`: `isRelationshipSystemOn` and `isRelationshipDecayOn`, gates in `updateRelationship`, both decays and `checkNPCGiftGiving`. `NPCSettings.lua`: decay default on, schema 1.2.5, reset of an older saved off. Bar `NPC-149-relationship_switches_entry_point_test.lua`, battery `mutate_npc_149_relationship_switches.py`.
+- [ ] Known gap: the admin direct trust edit (`setRelationshipDirect`) is not gated.
+
+## 2026-12-22: a skipped save keeps npc_favor.xml (#155)
+
+- [x] `src/NPCSystem.lua`: `runPersonLoad` remembers the path of `npc_favor.xml` in the load folder; `_keepSavedXml` copies it into the save folder when the save is skipped (person or favour load WAITING or FAILED); the skipped-save log lines say what happened.
+- [x] Bar `tools/test/lua/NPC-155-skipped_save_keeps_xml_test.lua` (38 rows); battery `tools/test/mutate_npc_155_skipped_save_keeps_xml.py` (11 of 11).
+- [~] In game and multiplayer not tested.
+- [ ] A save before the system is initialised returns without writing; nothing was read, so nothing to carry. Not part of this change.
+
+## 2026-12-22: npcDeleteVehicle deletes only the mod's own vehicles (#154)
+
+- [x] `src/NPCSystem.lua`: `isNPCCombo` (root and every part carry `isNPCVehicle`) gates the nearest-vehicle search of `consoleCommandDeleteNearestVehicle`; the answer for nothing found says "No NPC vehicle". `src/settings/NPCFavorGUI.lua`: the command's two descriptions say "NPC vehicle".
+- [x] Bar `tools/test/lua/NPC-154-delete_vehicle_npc_only_test.lua` (17 rows); battery `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` (10 of 10).
+- [~] In game not tested.
+
+## 2026-12-22: the NPC-204 save and load bench loads again (follow-up to #154)
+
+- [x] `src/NPCSystem.lua`: `isNPCCombo` is `NPCSystem.isNPCCombo`, not a file-level local (the bench harness chunk was over Lua's 200 locals). `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` follows the new name.
+- [x] The 19 benches that load `NPCSystem.lua` pass (1999 rows).
+- [ ] Optional: scope each declared file in the harness, as Soil's runner does. Not part of this change.
+
+## 2026-12-22: the release gate is removed, the companion work surface is always open (NPC-204)
+
+- [x] `src/utils/NPCReleaseGate.lua` deleted, its line in `main.lua` removed, `experimentalSystems` removed from `src/settings/NPCSettings.lua`; `NPCFavorSystem:isCompanionSurfaceOpen` answers true. An old settings file's stored toggle is read and ignored.
+- [x] Benches and battery: the `NPC-204` benches, `tools/test/mutate_npc_release_gate_removed.py` (5 of 5); `mutate_npc204.py` lost its gate mutant.
+- [~] In game not tested (no companion mod calls the API yet).
+- [ ] The LOCKED branches in `NPCCompanionContribution.lua` are unreachable; removing them changes the refusal reasons a companion can read. Not part of this change.

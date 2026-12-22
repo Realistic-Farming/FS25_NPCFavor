@@ -13,11 +13,14 @@
 -- written. Contributed kinds never enter favorTypes, so no built-in roll,
 -- step builder or recovery path can select them.
 --
--- The work surface ships behind NPCReleaseGate (LOCKED unless the player opts
--- in). Registration and person claims stay available while it is LOCKED;
--- offers, acceptance and advancing reports refuse; pending offers are
--- withdrawn without fault and accepted work is held with its clock stopped,
--- returning by itself when the surface reads OPEN again.
+-- The work surface is always OPEN: the release gate that held it back
+-- (NPCReleaseGate and the experimentalSystems setting) is gone, and a saved
+-- settings file that still carries the setting is read and ignored. The
+-- LOCKED branches below stay in the file and nothing reaches them: while a
+-- surface reads LOCKED, registration and person claims stay available; offers,
+-- acceptance and advancing reports refuse; pending offers are withdrawn
+-- without fault and accepted work is held with its clock stopped, returning by
+-- itself when the surface reads OPEN again.
 --
 -- Recovery (3.8, 3.9): held work always has the owning farm's LET_GO, a
 -- no-fault close, including while LOCKED. Paused work resumes through the
@@ -286,10 +289,10 @@ function NPCFavorSystem:getCompanionProvider(namespace)
     return nil
 end
 
---- The runtime predicate for the companion work surface (section 3.7).
+--- The runtime predicate for the companion work surface (section 3.7). It is always true: no setting holds
+--- the surface back any more.
 function NPCFavorSystem:isCompanionSurfaceOpen()
-    local settings = self.npcSystem and self.npcSystem.settings
-    return NPCReleaseGate.isSystemLive(NPCReleaseGate.COMPANION_WORK, settings)
+    return true
 end
 
 --- Read the surface. A change, or the first read, re-evaluates every open
@@ -710,10 +713,7 @@ function NPCFavorSystem:acceptContributedFavor(favorId, recordRevision, personId
     favor.timeRemaining = workMs
     favor.contributionWorkMs = nil
     self:bumpRecordRevision(favor)
-    if self.npcSystem ~= nil and self.npcSystem.favorHUD ~= nil and self:mayFlashFavor(favor) then
-        local msg = string.format("Favor accepted: %s", favor.description or "")
-        self.npcSystem.favorHUD:flashFavor(msg, {0.3, 1.0, 0.3, 1})
-    end
+    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.ACCEPTED, 0, favor.description or "")
     return true, "accepted"
 end
 
@@ -793,10 +793,7 @@ function NPCFavorSystem:completeContributedFavor(favorId)
     if self.npcSystem.interactionUI then
         self.npcSystem.interactionUI:updateFavorList()
     end
-    if self.npcSystem.favorHUD and self:mayFlashFavor(favor) then
-        local msg = string.format(g_i18n:getText("npc_hud_completed") or "Done: %s", favor.description or favor.npcName)
-        self.npcSystem.favorHUD:flashFavor(msg, {0.3, 1, 0.3, 1})
-    end
+    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.COMPLETED, 0, favor.description or favor.npcName)
     return true
 end
 
@@ -1271,13 +1268,4 @@ function NPCFavorSystem:getProviderWork(namespace)
     end
     table.sort(rows, function(a, b) return a.favorId < b.favorId end)
     return answer(NPCCompanion.READY, "work", { rows = rows })
-end
-
---- A contributed row's notice shows only on the addressed or owning farm's
---- own HUD; a dedicated server (no ordinary local farm) shows none.
-function NPCFavorSystem:mayFlashFavor(favor)
-    if not NPCCompanion.isContributed(favor) then return true end
-    local localFarm = NPCFarmIdentity.localClaimFarmId()
-    if localFarm == nil then return false end
-    return localFarm == favor.ownerFarmId or localFarm == favor.contribution.addressedFarmId
 end

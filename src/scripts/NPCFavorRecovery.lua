@@ -328,6 +328,7 @@ function NPCFavorSystem:installFavorSnapshot(staging)
 
     self.activeFavors = staging.active
     self.recoveryFavors = staging.recovery
+    self:importLoanCooldowns(staging.savedLoanCooldowns)
     self._loadStaging = nil
     self._favorLoadState = NPCFavorRecovery.LOAD_READY
     self:rebuildRecoveryTokens()
@@ -390,6 +391,9 @@ function NPCFavorSystem:exportFavorRecord(favor)
         loanAmountDeducted = td.loanAmountDeducted,
         loanAmountPresent = isFiniteNumber(td.loanAmount),
         loanAmount = td.loanAmount,
+        -- NPCFavor #149: whole-ms game times, written exactly (see writeFavorRecordXML).
+        loanHandoverTime = isFiniteNumber(td.loanHandoverTime) and td.loanHandoverTime or nil,
+        loanDueTime = isFiniteNumber(td.loanDueTime) and td.loanDueTime or nil,
         taskFieldIdPresent = td.fieldId ~= nil,
         taskFieldId = td.fieldId,
 
@@ -724,7 +728,7 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
 
     local reward
     if favorType then
-        reward = favorType.reward
+        reward = NPCFavorSystem.copyReward(favorType.reward)
     elseif type(saved.reward) == "table" then
         reward = saved.reward
     else
@@ -733,6 +737,19 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
             money = tonumber(saved.rewardMoney) or tonumber(saved.reward) or 0,
             xp = tonumber(saved.rewardXp) or 0,
         }
+    end
+
+    -- NPCFavor #149: a loan's money reward is its interest. A loan with a
+    -- saved due time keeps the saved interest; a loan with none (the offer, or
+    -- a save from before the due time existed) takes the interest of the
+    -- current calendar. A loan that is out with no due time is due one term
+    -- after this load (ensureLoanTerms, below).
+    if favorType and favorType.id == "loan_money" and type(reward) == "table" then
+        if isFiniteNumber(saved.loanDueTime) and tonumber(saved.rewardMoney) ~= nil then
+            reward.money = tonumber(saved.rewardMoney)
+        elseif loanAmountValue ~= nil then
+            reward.money = NPCFavorSystem.loanInterest(loanAmountValue)
+        end
     end
 
     local record = {
@@ -764,6 +781,8 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
         taskData = {
             loanAmount = loanAmountValue,
             loanAmountDeducted = deductedValue,
+            loanHandoverTime = isFiniteNumber(saved.loanHandoverTime) and saved.loanHandoverTime or nil,
+            loanDueTime = isFiniteNumber(saved.loanDueTime) and saved.loanDueTime or nil,
             fieldId = fieldId,
         },
         taskFieldIdRaw = (fieldPresent and fieldId == nil) and saved.taskFieldId or nil,
@@ -797,6 +816,7 @@ function NPCFavorSystem:buildRestoredRecord(saved, schema)
         steps = steps,
         f148Schema = NPCFavorRecovery.SCHEMA,
     }
+    NPCFavorSystem.ensureLoanTerms(record, nowMs())
     return record
 end
 
@@ -877,6 +897,7 @@ function NPCFavorSystem:classifyRestoredRecord(record, saved, schema)
         record.status = st
         record.startTime = record.createdTime
         record.expirationGameTime = record.createdTime + record.timeRemaining
+        NPCFavorSystem.alignLoanDeadline(record)
         return "active"
     end
 
@@ -1044,6 +1065,7 @@ function NPCFavorSystem:onFarmDeleted(farmId)
     -- NPC-204 3.9: companion work owned by or addressed to the farm closes
     -- without fault; it is never orphaned as owner_farm_deleted.
     if self.closeContributionsForFarm ~= nil then self:closeContributionsForFarm(farmId) end
+    if self.dropLoanCooldownsForFarm ~= nil then self:dropLoanCooldownsForFarm(farmId) end
     return orphanRowsOwnedBy(self, farmId)
 end
 
@@ -1054,6 +1076,7 @@ function NPCFavorSystem:onFarmCreated(farmId)
     if not NPCFarmIdentity.isOrdinaryFarmIdShape(farmId) then return 0 end
     -- NPC-204 3.9: a reused number never inherits or receives companion work.
     if self.closeContributionsForFarm ~= nil then self:closeContributionsForFarm(farmId) end
+    if self.dropLoanCooldownsForFarm ~= nil then self:dropLoanCooldownsForFarm(farmId) end
     return orphanRowsOwnedBy(self, farmId)
 end
 
@@ -1143,10 +1166,17 @@ function NPCFavorSystem:resumeRecoveryRecord(favor, targetFarmId)
         return false
     end
     local now = nowMs()
+    -- Only a row whose acceptance or steps cannot be proven keeps the legacy
+    -- path. A row paused for another reason (a person who went waiting) with a
+    -- real step list resumes as ordinary work: its steps still decide completion.
+    local stepsKnown = type(favor.steps) == "table" and #favor.steps > 0
+    local legacyRow = favor.recoveryReason == NPCFavorRecovery.REASON_LEGACY_ACCEPTANCE_UNKNOWN
+        or not stepsKnown
+        or favor.originalOwnerFarmId == nil or favor.originalOwnerFarmId ~= targetFarmId
     favor.status = (favor.originalStatus == "in_progress") and "in_progress" or "active"
     favor.ownerFarmId = targetFarmId
     favor.ownerFarmIdPresent = true
-    favor.recoveredFromLegacy = true
+    favor.recoveredFromLegacy = legacyRow
     favor.recoveryReason = nil
     favor.resumable = nil
     favor.originalStatus = nil
@@ -1154,6 +1184,7 @@ function NPCFavorSystem:resumeRecoveryRecord(favor, targetFarmId)
     favor.startTime = now
     favor.createdTime = favor.createdTime or now
     favor.expirationGameTime = now + (isFiniteNumber(favor.timeRemaining) and favor.timeRemaining or 0)
+    NPCFavorSystem.alignLoanDeadline(favor)
     self:bumpRecordRevision(favor)
     table.insert(self.activeFavors, favor)
     self:assignRecoveryToken(favor)
@@ -1495,7 +1526,36 @@ function NPCFavorSystem:serverRecoveryCommand(actor, cmd)
         end
         local ok
         if op == NPCFavorRecovery.OP_COMPLETE then
+            -- A recovered row completes by the same rule as ordinary work: every
+            -- step done. Only a row with no step list at all has nothing to check.
+            local markedStep, clearedConfirmation = nil, false
+            -- NPCFavor #149: a loan's repayment is not collectable before its due time,
+            -- whatever else the row says (awaiting confirmation included).
+            if NPCFavorSystem.loanCollectionRefused(record) then
+                return reply(NPCFavorRecovery.RESULT_REFUSED, "npc_dialog_refused_not_ready")
+            end
+            if type(record.steps) == "table" and #record.steps > 0 then
+                local eligible, step = NPCPersonDialog.completionEligible(record)
+                local allDone = true
+                for _, s in ipairs(record.steps) do
+                    if type(s) == "table" and not s.completed then allDone = false break end
+                end
+                if not eligible and not allDone then
+                    return reply(NPCFavorRecovery.RESULT_REFUSED, "npc_dialog_refused_not_ready")
+                end
+                if record.awaitingConfirmation == true then
+                    record.awaitingConfirmation = false
+                    clearedConfirmation = true
+                elseif step ~= nil then
+                    step.completed = true
+                    markedStep = step
+                end
+            end
             ok = self:completeFavor(record.id)
+            if not ok then
+                if clearedConfirmation then record.awaitingConfirmation = true end
+                if markedStep ~= nil then markedStep.completed = false end
+            end
             key = "npc_recovery_ok_completed"
         else
             ok = self:abandonFavor(record.id)

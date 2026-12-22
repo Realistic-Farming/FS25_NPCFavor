@@ -1,5 +1,5 @@
 -- NPC-204 host core: companion neighbours and one simple contributed job.
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCReleaseGate.lua, src/settings/NPCSettings.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCRelationshipManager.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/scripts/NPCCompanionContribution.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua, src/scripts/ContractorModBridge.lua, src/scripts/NPCInteractionUI.lua, src/events/NPCStateSyncEvent.lua, src/events/NPCInteractionEvent.lua, src/events/NPCPersonDialogEvents.lua, src/integrations/NPCStateLedgerBridge.lua, src/integrations/NPCNetworkSyncBridge.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/gui/NPCDialog.lua, src/gui/NPCListDialog.lua, src/gui/NPCAdminEditDialog.lua, src/gui/NPCFavorManagementDialog.lua, src/scripts/NPCFavorHUD.lua, src/settings/NPCFavorGUI.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/settings/NPCSettings.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCRelationshipManager.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/scripts/NPCCompanionContribution.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua, src/scripts/ContractorModBridge.lua, src/scripts/NPCInteractionUI.lua, src/events/NPCStateSyncEvent.lua, src/events/NPCInteractionEvent.lua, src/events/NPCPersonDialogEvents.lua, src/integrations/NPCStateLedgerBridge.lua, src/integrations/NPCNetworkSyncBridge.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/gui/NPCDialog.lua, src/gui/NPCListDialog.lua, src/gui/NPCAdminEditDialog.lua, src/gui/NPCFavorManagementDialog.lua, src/scripts/NPCFavorHUD.lua, src/settings/NPCFavorGUI.lua
 --
 -- THE ENTRY-POINT BAR. A test caller binds to NPCFavor only through the
 -- published mission handle, g_currentMission.npcFavorSystem (main.lua:227,
@@ -8,9 +8,9 @@
 -- side enters where production enters it: NPCInteractionEvent on a typed mock
 -- stream from a remote connection (readStream, run, the actor resolved from
 -- the connection, the request gate, the face-to-face distance), and the
--- person dialog request events. The work surface is opened and locked by the
--- player's own persisted setting, settings.experimentalSystems, read through
--- the real NPCReleaseGate predicate on the favour system's own tick. Both
+-- person dialog request events. The work surface is always open (the release
+-- gate and its setting are gone); the LOCKED branches stay in the code and the
+-- bar drives them by overriding isCompanionSurfaceOpen on the favour system. Both
 -- systems boot through NPCSystem.new, onMissionLoaded and the first-frame
 -- init updater (the town comes from the fixture's houses). Nothing hand-fills
 -- a provider, a person, a kind, a favour, a token or a revision: the code
@@ -358,8 +358,11 @@ local function water(over)
     return d
 end
 local function claim(key, x, z) return handle():claimProviderPerson(NS, key, { displayName = "Alex " .. key, home = { x = x or 500, z = z or 500 } }) end
-local function open(server) server.settings.experimentalSystems = true end
-local function lock(server) server.settings.experimentalSystems = false end
+-- The work surface is always open: no setting holds it back any more. The LOCKED branches stay in the code and
+-- nothing in production reaches them, so the bar drives them by overriding the favour system's own
+-- isCompanionSurfaceOpen on the instance; removing the override puts the class method (always true) back.
+local function open(server) server.favorSystem.isCompanionSurfaceOpen = nil end
+local function lock(server) server.favorSystem.isCompanionSurfaceOpen = function() return false end end
 local function tickFavours(server) useServer() server.favorSystem:update(16) end
 local function offer(key, farmId, target)
     return handle():requestFavorOffer(NS, "emergency_water", { personKey = key, addressedFarmId = farmId, targetKey = target or "40" })
@@ -379,7 +382,7 @@ local function rowFor(server, rec, conn)
 end
 local function moneyTotal(farmId) return MONEY[farmId] or 0 end
 -- A prepared world: the companion registered, one kind declared, the surface
--- opened by the player's own setting, and one provider person claimed.
+-- open (it always is), and one provider person claimed.
 local function companionWorld(dir)
     local server, client, A, B, C = world({ dir = dir })
     publish(server)
@@ -412,7 +415,7 @@ end
     T.eq("P4 a mod not loaded this session is refused", handle():registerCompanionProvider({ namespace = NS, modName = "FS25_Absent", apiVersion = 1 }).reason, "mod_not_loaded")
     T.eq("P5 an API version other than 1 is refused", handle():registerCompanionProvider({ namespace = NS, modName = MOD, apiVersion = 2 }).reason, "api_version")
     local r = handle():registerCompanionProvider(spec())
-    T.eq("P6 registration is READY with API version 1 and the surface LOCKED by default", r.result .. "/" .. r.reason .. "/" .. r.apiVersion .. "/" .. r.surface, "READY/registered/1/LOCKED")
+    T.eq("P6 registration is READY with API version 1 and the surface OPEN with no setting", r.result .. "/" .. r.reason .. "/" .. r.apiVersion .. "/" .. r.surface, "READY/registered/1/OPEN")
     local again = handle():registerCompanionProvider(spec())
     T.eq("P7 an identical re-registration is idempotent", again.result .. "/" .. again.reason, "READY/already_registered")
     local taken = handle():registerCompanionProvider({ namespace = NS, modName = "FS25_OtherCompanion", apiVersion = 1 })
@@ -439,7 +442,9 @@ end)()
     local again = claim("alex", 900, 900)
     T.eq("Q4 the same key claims the same person (position never identifies her)", again.result .. "/" .. again.reason .. "/" .. tostring(again.personId == r.personId), "READY/claimed/true")
     T.eq("Q5 and creates nobody", server.people:count(), before + 1)
+    lock(server)
     T.eq("Q6 claims stay available while the work surface is LOCKED", server.favorSystem:readCompanionSurface() .. "/" .. claim("alex").result, "LOCKED/READY")
+    open(server)
     claim("bea") claim("cal") claim("dee")
     local fifth = claim("eve")
     T.eq("Q7 a fifth person for one provider is refused", fifth.result .. "/" .. fifth.reason, "REFUSED/person_limit")
@@ -500,8 +505,6 @@ end)()
     lock(server)
     local locked = offer("alex", 1)
     T.eq("O1 while LOCKED an offer refuses surface_locked and creates nothing", locked.result .. "/" .. locked.reason .. "/" .. #fav.activeFavors, "REFUSED/surface_locked/0")
-    server.settings.experimentalSystems = nil
-    T.eq("O2 an unreadable opt-in is LOCKED (fail-closed)", offer("alex", 1).reason, "surface_locked")
     open(server)
     T.eq("O3 an undeclared kind is refused", handle():requestFavorOffer(NS, "not_declared", { personKey = "alex", addressedFarmId = 1 }).reason, "kind_undeclared")
     T.eq("O4 the spectator farm is not an addressed farm", offer("alex", 0).reason, "bad_farm")
@@ -723,17 +726,23 @@ end)()
 end)()
 
 -- =========================================================
--- S: the opt-in is persisted with the save
+-- S: no setting holds the surface back, and an old save's stored toggle is ignored
 -- =========================================================
 ;(function()
     local server = world({ dir = "ns" })
     useServer()
-    T.eq("S1 a new save starts with the surface locked", tostring(server.settings.experimentalSystems), "false")
-    server.settings.experimentalSystems = true
+    T.eq("S1 the settings object has no experimentalSystems setting", tostring(server.settings.experimentalSystems), "nil")
+    T.eq("S2 the surface reads OPEN with no opt-in", server.favorSystem:readCompanionSurface(), "OPEN")
     server:saveToXMLFile(g_currentMission.missionInfo)
+    server.settings:saveToXMLFile(g_currentMission.missionInfo)
+    local saved = DISK["ns/npc_favor_settings.xml"]
+    T.ok("S3 a saved settings file does not carry the setting", saved ~= nil and saved["NPCSettings.experimentalSystems"] == nil)
+    -- a settings file written by an older version, with the opt-in off: read and ignored
+    saved["NPCSettings.experimentalSystems"] = false
     local re = boot({ placeables = town(4), maxNPCs = 3, dir = "ns" })
-    T.eq("S2 the player's opt-in survives a reload", tostring(re.settings.experimentalSystems), "true")
-    T.eq("S3 and the predicate reads it as OPEN", re.favorSystem:readCompanionSurface(), "OPEN")
+    T.eq("S4 a stored experimentalSystems of false is ignored: the setting is not on the object", tostring(re.settings.experimentalSystems), "nil")
+    T.eq("S5 and the surface reads OPEN after the reload", re.favorSystem:readCompanionSurface(), "OPEN")
+    T.ok("S6 the release gate is gone", NPCReleaseGate == nil)
 end)()
 
 T.summary()

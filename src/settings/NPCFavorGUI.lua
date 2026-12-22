@@ -54,7 +54,7 @@ function NPCFavorGUI:registerConsoleCommands()
     addConsoleCommand("npcFavors", "Open favor management dialog", "npcFavors", self)
     addConsoleCommand("npcAdmin", "Open NPC admin panel", "npcAdmin", self)
     addConsoleCommand("npcForceFavor", "Force a favor request (testing)", "npcForceFavor", self)
-    addConsoleCommand("npcDeleteVehicle", "Delete the nearest vehicle/implement to you [radius]", "npcDeleteVehicle", self)
+    addConsoleCommand("npcDeleteVehicle", "Delete the nearest NPC vehicle/implement to you [radius]", "npcDeleteVehicle", self)
 
     print("[NPC Favor] Console commands registered successfully")
 end
@@ -120,7 +120,7 @@ npcFavors           - Open favor management dialog
 npcAdmin            - Open NPC admin panel (adjust relationships)
 npcVehicleMode [mode] - Switch vehicle mode (hybrid/realistic/visual)
 npcForceFavor       - Force generate a favor request (testing)
-npcDeleteVehicle [r] - Delete the nearest vehicle/implement to you (r = radius, default 30m)
+npcDeleteVehicle [r] - Delete the nearest NPC vehicle/implement to you (r = radius, default 30m)
 npcTest             - Test function
 
 === Interaction ===

@@ -1527,6 +1527,7 @@ end
 --- coordinates).
 -- @return string status
 function NPCSystem:admitFarmlandId(farmlandId)
+    -- Second return: the reason (for example "MISSION", a short-term refusal).
     return NPCLandAdmission.classifyFarmlandId(farmlandId, self._ownershipFlips)
 end
 
@@ -1668,7 +1669,11 @@ function NPCSystem:reviewLandAdmission(npc)
 
     local denied = 0
     for _, farmlandId in ipairs(parcels) do
-        if self:admitFarmlandId(farmlandId) ~= NPCLandAdmission.ALLOW then
+        local status, reason = self:admitFarmlandId(farmlandId)
+        -- A contract on the parcel (MISSION) is a refusal for today only: keep the
+        -- parcel assigned. The producer runs once a session and never gives a parcel
+        -- back, so clearing it here would strip the neighbour's field for good.
+        if status ~= NPCLandAdmission.ALLOW and reason ~= "MISSION" then
             if self:clearDeniedParcel(npc, farmlandId) then
                 denied = denied + 1
             end
@@ -1993,7 +1998,10 @@ function NPCSystem:assignFarmlands()
             -- wrong classification here was permanent for the session.
             -- A parcel that does not classify ALLOW is never written into
             -- assignedFarmland or assignedFields at all.
-            if self:admitFarmlandId(farmlandId) == NPCLandAdmission.ALLOW then
+            -- A contract on the parcel (MISSION) is a refusal for today only, so the
+            -- producer (which runs once a session) still assigns the parcel.
+            local admitStatus, admitReason = self:admitFarmlandId(farmlandId)
+            if admitStatus == NPCLandAdmission.ALLOW or admitReason == "MISSION" then
                 table.insert(assignableFarmlands, {
                     farmlandId = farmlandId,
                     name = farmlandName or ("Farmland #" .. tostring(farmlandId)),
@@ -3120,7 +3128,7 @@ function NPCSystem:onAIJobStopped(job, aiMessage)
                 -- treatment through SF's own public entry with charge = false
                 -- (the NO-MONEY law). Server-side only; neutral when no SF.
                 if g_server ~= nil and NPCTreatment and NPCTreatment.ENABLED then
-                    pcall(function() NPCTreatment:runPendingTreatment(npc) end)
+                    pcall(function() NPCTreatment:runPendingTreatment(npc, self) end)
                 end
                 if self.settings.debugMode then
                     local reason = "?"
@@ -3353,9 +3361,14 @@ end
 -- farms aren't real land-owning farms (the engine has no farm-creation API). So
 -- we TEMPORARILY transfer the field's farmland to a real farm (the local
 -- player's) for the duration of the job, then restore the original owner when it
--- ends. A save-hook safeguard (restoreAllOwnershipFlips, called at the top of
--- saveToXMLFile) restores every flip before any save writes, so a temporary flip
--- can never persist to disk.
+-- ends. The farmland file is written by FarmlandManager:saveToXMLFile, which the
+-- base game calls INSIDE FSCareerMissionInfo:saveToXMLFile. This mod's own save
+-- function is appended to that one, so it runs after the farmland file is
+-- written: restoreAllOwnershipFlips there cannot keep a flip off the disk.
+-- writeFarmlandWithOriginalOwners (hooked on FarmlandManager:saveToXMLFile in
+-- main.lua) puts the original owners into the manager's table for the length of
+-- the write only, so the file never holds a borrowed owner and a job that is
+-- still running keeps its borrowed farm.
 
 --- Flip a farmland's owner to toFarmId, remembering the original for restore.
 function NPCSystem:_flipFarmlandOwnership(farmlandId, toFarmId)
@@ -3386,7 +3399,7 @@ function NPCSystem:_restoreNPCFieldOwnership(npc)
     end
 end
 
---- Restore ALL flipped farmlands (before every save, and on shutdown), so no
+--- Restore ALL flipped farmlands (town teardown and mission delete), so no
 -- temporary ownership ever persists.
 function NPCSystem:restoreAllOwnershipFlips()
     if not self._ownershipFlips or not g_farmlandManager then return end
@@ -3397,6 +3410,33 @@ function NPCSystem:restoreAllOwnershipFlips()
     for _, npc in ipairs(self.activeNPCs) do
         npc._ownedFarmland = nil
     end
+end
+
+--- Run the farmland file write with the ORIGINAL owner of every flipped parcel.
+-- Only the manager's owner table is swapped (no message is published, no job sees a
+-- change), and it is put back even when the write raises an error.
+-- @param farmlandManager  the FarmlandManager the write is for
+-- @param superFunc        the base FarmlandManager.saveToXMLFile
+-- @return whatever the base write returns
+function NPCSystem:writeFarmlandWithOriginalOwners(farmlandManager, superFunc, ...)
+    local flips = self._ownershipFlips
+    local mapping = farmlandManager and farmlandManager.farmlandMapping
+    if flips == nil or mapping == nil or next(flips) == nil then
+        return superFunc(farmlandManager, ...)
+    end
+    local ids, borrowed = {}, {}
+    for farmlandId, original in pairs(flips) do
+        ids[#ids + 1] = farmlandId
+        borrowed[farmlandId] = mapping[farmlandId]   -- nil is kept: an unmapped parcel is put back unmapped
+        mapping[farmlandId] = original
+    end
+    -- Lua 5.1: no table.pack. The base write returns one value (true or false).
+    local ok, result = pcall(superFunc, farmlandManager, ...)
+    for _, farmlandId in ipairs(ids) do
+        mapping[farmlandId] = borrowed[farmlandId]
+    end
+    if not ok then error(result, 0) end
+    return result
 end
 
 --- Classify what job a field needs right now by reading its crop + growth state.
@@ -4414,9 +4454,16 @@ function NPCSystem:update(dt)
         -- Sync entity visuals + map hotspot positions from server-synced NPC data.
         -- Without this, entities stay at their client-local init positions and
         -- map Visit teleport targets are never refreshed.
+        -- [#137] The client also rebuilds its list of neighbours in talking range,
+        -- as the server's updateNPCs does: the talk key (main.lua) is active only
+        -- while this list holds someone, and picks the nearest from it.
+        self.nearbyNPCs = {}
         for _, npc in ipairs(self.activeNPCs) do
             self.entityManager:updateNPCEntity(npc, dt)
             self:checkPlayerProximity(npc)
+            if npc.canInteract then
+                table.insert(self.nearbyNPCs, npc)
+            end
         end
     end
 
@@ -5063,9 +5110,25 @@ function NPCSystem:clearNPCVehicleReferences(vehicle)
     end
 end
 
---- Console: delete the nearest vehicle (and its whole attached combo) to the
+--- Is this whole combination the mod's own? Every vehicle the mod spawns (the NPC tractor, its implement and
+-- the car) carries isNPCVehicle, set where it is spawned. A combination counts only when its root and every
+-- part carry it, so a player's implement hitched to a stranded NPC tractor makes the combination not ours.
+-- A function on NPCSystem and not a file-level local: the offline bench harness joins every loaded file into
+-- one chunk, and Lua allows 200 locals in a chunk.
+function NPCSystem.isNPCCombo(root)
+    if root == nil or root.isNPCVehicle ~= true then return false end
+    if type(root.childVehicles) == "table" then
+        for _, v in ipairs(root.childVehicles) do
+            if v.isNPCVehicle ~= true then return false end
+        end
+    end
+    return true
+end
+
+--- Console: delete the nearest NPC vehicle (and its whole attached combo) to the
 -- player. Cleanup tool for stranded NPC tractors/implements. Server/SP only.
--- Never deletes the vehicle the player is currently inside.
+-- Only vehicles the mod spawned are ever candidates: another farm's or the player's own vehicles are
+-- never deleted, however close. Never deletes the vehicle the player is currently inside.
 -- @param radiusArg  optional search radius in metres (default 30, clamped 1-200)
 function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     if g_currentMission == nil then
@@ -5100,12 +5163,12 @@ function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     end
     local controlledRoot = controlled and (controlled.rootVehicle or controlled) or nil
 
-    -- Find the nearest vehicle within radius (by root node distance)
+    -- Find the nearest NPC vehicle within radius (by root node distance)
     local nearest, nearestDist = nil, radius + 1
     for _, vehicle in ipairs(vehicleSystem.vehicles) do
         if vehicle ~= nil and vehicle.rootNode ~= nil and vehicle.rootNode ~= 0 then
             local root = vehicle.rootVehicle or vehicle
-            if root ~= controlledRoot then
+            if root ~= controlledRoot and NPCSystem.isNPCCombo(root) then
                 local ok, vx, _, vz = pcall(getWorldTranslation, vehicle.rootNode)
                 if ok and vx then
                     local dist = math.sqrt((px - vx) ^ 2 + (pz - vz) ^ 2)
@@ -5119,7 +5182,7 @@ function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     end
 
     if nearest == nil then
-        return string.format("No vehicle found within %.0fm of you", radius)
+        return string.format("No NPC vehicle found within %.0fm of you", radius)
     end
 
     -- Collect the whole combo the nearest vehicle belongs to
@@ -5676,8 +5739,9 @@ function NPCSystem:serverAcceptFavor(npc, farmId, selection)
     -- RSF-F357: the exact offer the player saw. The generation cooldown keeps
     -- another offer from being created; it is no barrier to accepting the one
     -- already made. Person, revision, durable proof, pending and unowned and
-    -- payment facts, and that this is the sole eligible pending record for
-    -- the person, are all re-resolved here.
+    -- payment facts are all re-resolved here, and the accept is bound to this exact
+    -- record: a person who holds two pending offers (the random generator makes a
+    -- second one once the cooldown has run) accepts the one that was shown.
     local record, why = self:_selectedWorkRecord(npc, selection)
     if record == nil then return false, why end
     if record.personRefKind ~= "durable" then return false, "npc_dialog_refused_stale" end
@@ -5687,15 +5751,10 @@ function NPCSystem:serverAcceptFavor(npc, farmId, selection)
         return false, "npc_dialog_refused_stale"
     end
     if record.rewardPaidPresent ~= true or record.rewardPaid ~= false then return false, "npc_dialog_refused_stale" end
-    local pendingCount = 0
-    for _, other in ipairs(fav.activeFavors or {}) do
-        if other.npcId == npc.id and other.status == "pending" then pendingCount = pendingCount + 1 end
-    end
-    if pendingCount ~= 1 then return false, "npc_dialog_refused_stale" end
 
-    local accepted = fav:acceptFavorForNPC(npc.id, farmId)
+    local accepted, refusal = fav:acceptFavorForNPC(npc.id, farmId, record)
     if accepted ~= record then
-        return false, "npc_dialog_refused_stale"
+        return false, refusal or "npc_dialog_refused_stale"
     end
     self.syncDirty = true
     return true, "npc_dialog_accepted", record
@@ -5733,6 +5792,12 @@ function NPCSystem:serverCompleteFavor(npc, farmId, selection)
     -- never accepted; an unfinished travel or task step is not a success.
     local eligible, step = NPCPersonDialog.completionEligible(record)
     if not eligible then
+        return false, "npc_dialog_refused_not_ready"
+    end
+    -- NPCFavor #149: a loan's repayment is not collectable before its due time,
+    -- also through the awaiting-confirmation condition.
+    if NPCFavorSystem ~= nil and NPCFavorSystem.loanCollectionRefused ~= nil
+        and NPCFavorSystem.loanCollectionRefused(record) then
         return false, "npc_dialog_refused_not_ready"
     end
     local clearedConfirmation, markedStep = false, nil
@@ -6118,6 +6183,14 @@ function NPCSystem.writeFavorRecordXML(xmlFile, key, flat)
     writePresent("repaymentCollected", flat.repaymentCollected, flat.repaymentCollectedPresent, setBool)
     writePresent("loanAmountDeducted", flat.loanAmountDeducted, flat.loanAmountDeductedPresent, setBool)
     writePresent("loanAmount", flat.loanAmount, flat.loanAmountPresent, setFloat)
+    -- NPCFavor #149: game times in whole ms, as text so the value is exact
+    -- (a float32 loses about 8 s at game day 1000).
+    if xmlIsNumber(flat.loanHandoverTime) then
+        xmlFile:setString(key .. "#loanHandoverTime", string.format("%.0f", flat.loanHandoverTime))
+    end
+    if xmlIsNumber(flat.loanDueTime) then
+        xmlFile:setString(key .. "#loanDueTime", string.format("%.0f", flat.loanDueTime))
+    end
     writePresent("taskFieldId", flat.taskFieldId, flat.taskFieldIdPresent, setInt)
     writePresent("originalOwnerFarmId", flat.originalOwnerFarmId, flat.originalOwnerFarmIdPresent, setInt)
 
@@ -6212,6 +6285,11 @@ function NPCSystem.readFavorRecordXML(xmlFile, key)
     readPresent("repaymentCollected", getBool)
     readPresent("loanAmountDeducted", getBool)
     readPresent("loanAmount", getFloat)
+    for _, name in ipairs({"loanHandoverTime", "loanDueTime"}) do
+        if xmlFile:hasProperty(key .. "#" .. name) then
+            flat[name] = tonumber(xmlFile:getString(key .. "#" .. name, ""))
+        end
+    end
     readPresent("taskFieldId", getInt)
 
     if schema ~= nil then
@@ -6442,11 +6520,44 @@ local function writeOpaqueRowXML(xmlFile, key, raw)
     end
 end
 
-function NPCSystem:saveToXMLFile(missionInfo)
-    -- Safeguard: restore any temporary field-ownership flips BEFORE saving so a
-    -- borrowed farmland can never persist to disk (see startNPCFieldWorkOwned).
-    pcall(function() self:restoreAllOwnershipFlips() end)
+--- A skipped save must not take npc_favor.xml out of the savegame. The engine writes each save into a new folder
+--- that holds only what the mods wrote in that save, and that folder replaces the old one, so a file that is not
+--- written is gone after the save. This copies the file that was read at load, as it is, into the folder being
+--- saved. Returns the words the log line uses for what happened; it never raises.
+function NPCSystem:_keepSavedXml(savegameDirectory)
+    local source = self._savedXmlPath
+    local target = savegameDirectory .. "/" .. NPC_SAVE_FILE
+    if source == nil then
+        return "was not read at load, so there is nothing to carry over"
+    end
+    if source == target then
+        return "is already in this save"
+    end
+    local ok, result = pcall(function()
+        if type(fileExists) ~= "function" or type(copyFile) ~= "function" then
+            return "could not be carried over (this game version has no file copy)"
+        end
+        if not fileExists(source) then
+            return "was not found at load, so there is nothing to carry over"
+        end
+        copyFile(source, target, true)
+        if not fileExists(target) then
+            return "could not be carried over (the copy is not in the save folder)"
+        end
+        return "was carried into this save unchanged"
+    end)
+    if not ok then
+        return "could not be carried over (" .. tostring(result) .. ")"
+    end
+    return result
+end
 
+function NPCSystem:saveToXMLFile(missionInfo)
+    -- No flip restore here. This function is appended to the base save, which has
+    -- already written farmland.xml, so a restore here cannot change the file and
+    -- would only take the borrowed farm from a job that is still running. The file
+    -- is kept clean by writeFarmlandWithOriginalOwners (hooked in main.lua); the
+    -- flips are restored at job end, on town teardown and on mission delete.
     local ok, err = pcall(function()
         self:_doSaveToXMLFile(missionInfo)
     end)
@@ -6467,22 +6578,23 @@ function NPCSystem:_doSaveToXMLFile(missionInfo)
 
     -- RSF-F357: the gate is the selected-state readiness, not npcCount. A
     -- waiting-only roster, an empty roster with held work and an empty roster
-    -- with an allocated high-water mark all persist. WAITING or FAILED leaves
-    -- the existing file exactly as it was.
+    -- with an allocated high-water mark all persist. WAITING or FAILED writes
+    -- nothing new and carries the file that was read at load into this save.
     if self.people == nil or not self.people:isReady() then
-        print(string.format("[NPC Favor] Save skipped: person load state is %s; npc_favor.xml left untouched",
-            tostring(self.people and self.people:getLoadState())))
+        print(string.format("[NPC Favor] Save skipped: person load state is %s; npc_favor.xml %s",
+            tostring(self.people and self.people:getLoadState()), self:_keepSavedXml(savegameDirectory)))
         self:notifyPersonLoadFailed()
         return
     end
 
     -- RSF-F148: never overwrite the safety copy until the selected favor
-    -- snapshot is installed. A FAILED or still-WAITING load leaves the file
-    -- exactly as it was so the fallback is still there next load. The player
-    -- is told (once per session) that NPC progress is not being saved to XML.
+    -- snapshot is installed. A FAILED or still-WAITING load carries the file
+    -- that was read into this save, as it is, so the fallback is still there
+    -- next load. The player is told (once per session) that NPC progress is
+    -- not being saved to XML.
     if self.favorSystem and self.favorSystem.isFavorLoadReady and not self.favorSystem:isFavorLoadReady() then
-        print(string.format("[NPC Favor] Save skipped: favor load state is %s; npc_favor.xml left untouched",
-            tostring(self.favorSystem:getFavorLoadState())))
+        print(string.format("[NPC Favor] Save skipped: favor load state is %s; npc_favor.xml %s",
+            tostring(self.favorSystem:getFavorLoadState()), self:_keepSavedXml(savegameDirectory)))
         self:notifyFavorLoadFailed()
         return
     end
@@ -6505,6 +6617,17 @@ function NPCSystem:_doSaveToXMLFile(missionInfo)
     -- NPC-204 3.10: the next favour number, so none is ever issued twice.
     if type(state.nextFavorId) == "number" then
         xmlFile:setInt(NPC_SAVE_ROOT .. "#nextFavorId", state.nextFavorId)
+    end
+
+    -- NPCFavor #149: the loan cooldowns, one entry per (farm, neighbour); the
+    -- end time is whole game ms written as text so it is exact.
+    for i, e in ipairs(state.loanCooldowns or {}) do
+        if xmlIsNumber(e.farmId) and xmlIsNumber(e.npcId) and xmlIsNumber(e.untilTime) then
+            local key = string.format(NPC_SAVE_ROOT .. ".loanCooldowns.entry(%d)", i - 1)
+            xmlFile:setInt(key .. "#farmId", e.farmId)
+            xmlFile:setInt(key .. "#npcId", e.npcId)
+            xmlFile:setString(key .. "#until", string.format("%.0f", e.untilTime))
+        end
     end
 
     -- Every retained person, live and waiting, through the shared row shape.
@@ -6722,6 +6845,18 @@ function NPCSystem:readSavedStateFromXML(missionInfo)
     xmlFile:iterate(NPC_SAVE_ROOT .. ".recoveryFavors.favor", function(_, favorKey)
         data.recoveryFavors[#data.recoveryFavors + 1] = NPCSystem.readFavorRecordXML(xmlFile, favorKey)
     end)
+    -- NPCFavor #149: loan cooldowns; absent in a save from before them.
+    data.loanCooldowns = {}
+    xmlFile:iterate(NPC_SAVE_ROOT .. ".loanCooldowns.entry", function(_, entryKey)
+        local untilTime = tonumber(xmlFile:getString(entryKey .. "#until", ""))
+        if untilTime ~= nil then
+            data.loanCooldowns[#data.loanCooldowns + 1] = {
+                farmId = xmlFile:getInt(entryKey .. "#farmId", 0),
+                npcId = xmlFile:getInt(entryKey .. "#npcId", 0),
+                untilTime = untilTime,
+            }
+        end
+    end)
     xmlFile:iterate(NPC_SAVE_ROOT .. ".npcRelationships.rel", function(_, relKey)
         local r = {
             key = xmlFile:getString(relKey .. "#key", ""),
@@ -6750,6 +6885,12 @@ end
 --- ONLY: a pure client keeps its receive-only state.
 function NPCSystem:runPersonLoad(missionInfo)
     if not self.isServer or self.people == nil then return false end
+    -- Where npc_favor.xml lives in the folder this game was loaded from, remembered on the first call (a later
+    -- call can come after a save, with the folder that save wrote), whether or not the file is read: a save that
+    -- is skipped carries it over from here (_keepSavedXml), and a StateLedger that has not delivered never reads it.
+    if self._savedXmlPath == nil and missionInfo ~= nil and missionInfo.savegameDirectory ~= nil then
+        self._savedXmlPath = missionInfo.savegameDirectory .. "/" .. NPC_SAVE_FILE
+    end
     if not self.people:isWaiting() then return false end
 
     local source, block = nil, nil
@@ -6916,6 +7057,10 @@ function NPCSystem:restoreFavorsFromState(data)
     if type(data) == "table" and NPCFarmIdentity.isInteger(data.nextFavorId) and data.nextFavorId >= 1 then
         staging.savedNextId = data.nextFavorId
     end
+    -- NPCFavor #149: the saved loan cooldowns, applied with the snapshot.
+    if type(data) == "table" and type(data.loanCooldowns) == "table" then
+        staging.savedLoanCooldowns = data.loanCooldowns
+    end
     local ok, err = pcall(function()
         if type(data) == "table" then
             for _, f in ipairs(data.favors or {}) do
@@ -6989,6 +7134,7 @@ function NPCSystem:serializeState()
         state.favors = self._ledgerOriginalState.favors
         state.recoveryFavors = self._ledgerOriginalState.recoveryFavors
         state.nextFavorId = self._ledgerOriginalState.nextFavorId
+        state.loanCooldowns = self._ledgerOriginalState.loanCooldowns
     end
 
     -- Every retained person, live and waiting, in number order; presences are
@@ -7009,6 +7155,7 @@ function NPCSystem:serializeState()
             end
         end
         state.nextFavorId = self.favorSystem._nextFavorId
+        state.loanCooldowns = self.favorSystem:exportLoanCooldowns()
         state.recoveryFavors = {}
         for _, favor in ipairs(self.favorSystem:getRecoveryFavors() or {}) do
             state.recoveryFavors[#state.recoveryFavors + 1] = self.favorSystem:exportFavorRecord(favor)

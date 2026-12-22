@@ -9,6 +9,11 @@
 
 ## Recently merged
 
+- **2026-12-10** A neighbour no longer works, flips or treats a field that holds a contract (NPC-T2): the land rule refuses an unowned parcel while a contract that the game can still delete or fail (offered, preparing or running) sits on it, so the offered contract is not deleted by the borrow and a contracted field is not ploughed or harvested. The refusal lasts only while the contract exists; the neighbour keeps the parcel and works it again after. In-game check: one probe on a real contract field, see the PR.
+- **2026-12-12** A favor owns a copy of its reward (NPC-E1): the 15 percent bonus for offering help was written into the reward table shared by every favor of that type, so each offer made every later favor of the type, for every neighbour, pay 15 percent more again (a transport favor offered four times paid 75 percent more, compounding). A favor now holds its own copy, also when restored from a save. In-game check pending.
+- **2026-11-15** Favor pop-ups reach the players they belong to (multiplayer): "New: ... needs help", "Step N done", "Done", "Failed", "Cancelled", "Perfect" and "Favor accepted" were raised on the host's own screen only, so a joined player on a dedicated server saw none of them. The host now sends each pop-up to the connected players of the farm that owns the favor, worded in the receiving player's own language; an offer nobody owns yet goes to every player who has a farm, and companion work goes to its owning and its addressed farm. The host's own screen follows the same audience, so it no longer shows another farm's pop-ups. In-game check pending.
+- **2026-11-15** Favor accept binds to the offer shown (RSF-F357 follow-up): the host now accepts the exact pending offer the player selected. Before this, every accept was refused with "That offer changed. Let me look again." whenever a neighbour held two pending offers, which the random generator makes once its cooldown has run, so neither offer could be taken. Offers a neighbour holds one at a time are unchanged. In-game check pending.
+- **2026-11-15** Favor step progress counts the players of the farm that owns the favor (multiplayer correction): the host now measures a favor's steps from every connected player of the owning farm, read from the engine's player list. Before this, a dedicated server, which has no local player and so reads no position of its own, could not see a joined player walk up to a step: no step completed, the progress bar stayed at zero and the arrow never moved on. Single player is unchanged. A listen host's own walking now counts only for a favor of the host's own farm. Not in this change: the favor pop-ups ("Step done", completed, failed) are raised on the host's own screen only, so a joined player still sees none of them. In-game check pending.
 - **2026-08-15** Esc framework table freeze (NPC Favor guest, #87): the shared 4-bay column grid is restated on every show so the guest does not inherit the previous module's geometry in the shared Esc door; the table title reset is corrected to the current 10/-8 XML baseline and the empty-hint box is restored before text is set. Merged; 1.2.7.66.
 
 ---
@@ -192,3 +197,74 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 ## 2026-10-06 (Fred): the mod's title and description readable again in every language (MAINTENANCE row 224)
 
 - [x] `modDesc.xml`: 14 title and description lines (Czech, Portuguese, Ukrainian, Russian, German, French, Polish, Spanish, Danish) had been saved through two wrong code pages, so the mod manager showed garbled text such as "Przys├àÔÇÜuga". Each is decoded back (the DOS cp850 layer, then the Windows cp1252 one) to the exact text the file held before the damage (it matches the file at the parent of b965982, 2026-08-10, line for line). No other line changes.
+
+## 2026-10-14: keyboard defaults (Wizard, #132)
+
+- [x] Favor Menu moves from Right Shift + 9 to Right Shift + 6, and NPC Interact from E to Right Ctrl + N. Toggle NPC HUD's default is respelled from KEY_grave, which is not an engine key define and so never bound, to KEY_backquote, the same physical key. The world interaction hint fills '[E]' with the live Interact key when one is bound, and otherwise shows the action's name and its status (`src/utils/NpcLiveKeyLabel.lua`); no locale sentence is edited. (Wizard's #132, merged at f15cddd4 on 2026-10-11, one PR of his keyboard-defaults wave.)
+- The in-game check is TESTING row 536.
+
+## 2026-10-14: the build script packs only the mod (MAINTENANCE row 311)
+
+- [x] `build.py` keeps `.git`, `.github/`, `docs/`, the Markdown files and the Python helpers under `translations/` out of the zip. Every build shipped the repo's docs and tooling to players; nothing in the mod loads any of them.
+- Build tooling only, no in-game check (TESTING row 573). Found by a sweep that built every mod once from development in a throwaway worktree.
+
+## 2026-12-11: a save during a neighbour's field job keeps the borrowed owner out of farmland.xml (#146)
+
+- [x] A save written while a neighbour works a field with the real AI job used to write the player's farm as that parcel's owner into `farmland.xml` (the restore ran after the base game wrote the file). The file is now written with the original owner, and the running job keeps its borrowed farm until it ends.
+- [x] In game on latest development against this branch: the written file holds the original owner (development: the borrowed one), and the owner in memory after the save is the borrowed farm while the job runs.
+- [~] Not proved: a full job with a tractor, multiplayer, a reload of the saved file, and saves already written with a leaked owner.
+
+## 2026-12-13: a resumed favour needs its steps, and a loan never lent is not repaid (#153)
+
+- [x] A favour paused because its person went waiting (for example after `npcReset`) and then resumed by its owner could be completed at once from the F6 dialog with no step done, and a loan favour paid back the 5,000 it never lent. Resume now keeps ordinary work ordinary, Complete from the recovery path needs the same step check as the dialog, and the loan principal is repaid only when it was lent.
+- [~] In game: owed until the A/B on latest development is posted on the pull request.
+
+## 2026-12-15: daily caps follow the game day (#150)
+
+- [x] Daily interaction and gift caps now key on the game day (TimeHelper.getGameDay and environment.currentDay) instead of session runtime, so a cap resets at the game-day boundary. The TODO line rode in PR #150; this roadmap line is the catch-up.
+- [~] In game: owed. Give a gift until refused, sleep to the next day, gift again and it is accepted.
+
+## 2026-12-19: the loan favour is a loan (#149, R-178 and R-179)
+
+- [x] The "Loan me some money" favour has a 7 game day term counted from the handover, stored as a due time, and the repayment cannot be collected before it (the dialog, the F6 recovery Complete and the step loop all go through `completeFavor`). The money reward is interest at 5.625 percent a year (principal x rate x periods / 12, the term measured in periods of the running calendar), and the perfect bonus and the offer-help bonus never apply to it. The balance is checked again at the handover.
+- [x] One open loan per farm, and one period of game time before the same farm can take another from the same neighbour. A loan that expires after the handover repays the principal with no interest and no trust penalty; abandoning it after the handover forgives the debt; a loan that ends before the handover moves no money and costs no trust. Pay for field work stays flat.
+- [x] The handover time, the due time and the cooldowns are saved (XML and StateLedger). A save from before this change takes a due time one term after the load. The dialog shows the due day.
+- [~] Gaps: the due day is not added to the recovery (F6 management) list rows; the interest is rounded to whole money units; one period has no source (the decision names it); the four new texts are English in every language file.
+- [~] In game: the loan A/B is posted on the pull request. A save and reload run is owed until it is posted there.
+
+## 2026-12-19: the relationship switches work (#149, R-178 and R-179)
+
+- [x] "Enable Relationship System" off means trust is inert: no gains, no losses (favours, the daily talk, gifts), no decay of player trust or neighbour pairs, and a neighbour's own gift does nothing. A gift that is refused is not charged.
+- [x] "Relationship Decay" is wired as labelled: off stops the two decays, on keeps them. The default is on, which is what the game always did. Settings files from before schema 1.2.5 saved the switch as off while it did nothing, so that saved value resets to on once.
+- [~] Gaps: the admin direct trust edit is not a gameplay path and is left alone; the settings panel texts are unchanged.
+
+## 2026-12-22: a skipped save keeps npc_favor.xml (#155)
+
+- [x] When the person roster or the favour snapshot did not load (WAITING or FAILED), `NPCSystem:saveToXMLFile` returned before writing and logged that `npc_favor.xml` was "left untouched". The engine writes each save into a new folder that holds only what the mods wrote in that save, and that folder replaces the old one, so the file that was not written was gone after the save. Without StateLedger the neighbours, relationships and open favours went with it; with StateLedger the XML safety copy did.
+- [x] The mod now remembers where the file lives in the folder the game was loaded from (`runPersonLoad`, on its first call, whether or not the file is read: a StateLedger that has not delivered never reads it) and, on a skipped save, copies it as it is into the folder being saved (`NPCSystem:_keepSavedXml`: `copyFile`, then `fileExists` to check it landed). The log line says what happened. A save into the folder the file was read from copies nothing, and a copy that fails never raises out of the save. A save that writes its own file is unchanged.
+- [x] Tests: `NPC-155-skipped_save_keeps_xml_test.lua` (38 rows, from `saveToXMLFile` on a server booted from a file the engine left in the old folder, with the engine's folder rule modelled; 17 fail with the `development` sources); mutation battery `tools/test/mutate_npc_155_skipped_save_keeps_xml.py`, 11 of 11 killed. The seven benches that reach the touched save and load paths pass (1059 rows); the whole suite was not rerun.
+- [~] Not proved: in game. The folder rule is the issue's in-game observation, and the native part of the save (which folder, what it keeps) is not in the scripts, so a real save that is skipped on purpose and then reloaded is still owed. Multiplayer is not covered.
+- [ ] A save before the system is initialised also returns without writing (`not self.isInitialized`); no file has been read by then, so there is nothing to carry. Not part of this change.
+
+## 2026-12-22: npcDeleteVehicle deletes only the mod's own vehicles (#154)
+
+- [x] The console command `npcDeleteVehicle` is the cleanup tool for stranded NPC tractors and implements, but it deleted the nearest vehicle combination of any owner within its radius (default 30 m, clamped to 1 to 200 m). On a listen server the host could delete another farm's vehicles, and in single player a mistyped radius deleted the player's own, with no refund and no way back.
+- [x] It now considers only combinations the mod spawned: the root and every part must carry `isNPCVehicle`, the tag every NPC spawn site sets (the tractor, its implement and the car, all since v1.2.0). A player's implement hitched to a stranded NPC tractor makes the combination not the mod's, so it is left alone. The radius rules, the rule that the vehicle the player sits in is never deleted, and the host-only rule are unchanged; the answer for nothing found now says "No NPC vehicle found". The two console texts that describe the command say "NPC vehicle".
+- [x] No confirmation argument was added: with only the mod's own vehicles in reach, a mistyped radius can no longer cost the player a vehicle.
+- [x] Tests: `NPC-154-delete_vehicle_npc_only_test.lua` (17 rows, from the console's own door on a booted server; 11 fail with the `development` source); mutation battery `tools/test/mutate_npc_154_delete_vehicle_npc_only.py`, 10 of 10 killed. The command and its helper are called by no other bench; the neighbouring `NPC-155` and `NPC-204` host core benches pass (183 rows with the new bar); the whole suite was not rerun.
+- [~] Not proved: in game, with real vehicle objects. The bar uses plain tables shaped like the engine's (the root listed among `childVehicles`, `rootVehicle`, `delete`).
+
+## 2026-12-22: the NPC-204 save and load bench loads again (follow-up to #154)
+
+- [x] #154 added a file-level `local function isNPCCombo` to `src/NPCSystem.lua`. The offline bench harness joins every file a bench declares into one chunk, and Lua allows 200 locals in a chunk, so `NPC-204-save_load_entry_point_test.lua`, which was at the limit, stopped loading on `development` ("too many local variables (limit is 200)"). The game was never affected: each mod file is its own chunk there, and `NPCSystem.lua` has only 12 file-level locals.
+- [x] The helper is now `NPCSystem.isNPCCombo`, a function on the class, with the same body and the same one caller. No behaviour change. The battery `mutate_npc_154_delete_vehicle_npc_only.py` follows the new name.
+- [x] Checked: every bench that loads `NPCSystem.lua` (19 files, 1999 rows) passes, and the #154 battery is still 10 of 10. #161 was checked against two neighbouring benches only, which is how this was missed.
+- [~] The harness could give each declared file its own block, as Soil's runner now does; left as it is, because that changes how every bench loads.
+
+## 2026-12-22: the release gate is removed, the companion work surface is always open (NPC-204)
+
+- [x] `NPCReleaseGate` (the file and its `source()` line in `main.lua`) and the `experimentalSystems` setting (default, load, save and validation in `NPCSettings.lua`) are gone. The one system the gate held back, the companion work surface (a companion mod's people offering a farm one simple two-step job), is always open: `NPCFavorSystem:isCompanionSurfaceOpen` answers true. A settings file written by an older version that still carries `experimentalSystems` is read and ignored, and the next save no longer writes it. There was no toggle in the settings panel and no translation text for it.
+- [x] What changes for a player today: nothing reachable. No other mod on `development` calls the companion API (`registerCompanionProvider`, `requestFavorOffer`), so the surface has no caller yet. When one does, its work is no longer behind an opt-in the player had to find. The surface moves money and trust, as the gate's own comment said.
+- [~] The LOCKED branches (`readCompanionSurface`, the `WORK_OFF` hold, the `surface_locked` refusals and the text for them) stay in `NPCCompanionContribution.lua` and nothing reaches them. Removing them would change the refusal reasons a companion mod can read, so it is left as its own decision. The benches still drive them by overriding `isCompanionSurfaceOpen` on the favour system.
+- [x] Tests: the four `NPC-204` benches and the two newest bars no longer load the removed file; their `open` and `lock` helpers drive the surface directly; the host core bar's registration row (P6) and its settings group (S1 to S6) are rewritten for the new rule. The 20 benches that load `NPCSystem.lua` or `NPCSettings.lua` pass (2043 rows). New battery `tools/test/mutate_npc_release_gate_removed.py`, 5 of 5 killed. `mutate_npc204.py` lost its one mutant whose target is gone, and was not re-run: it runs the whole suite once per mutant.
+- [~] Not proved: in game. With no caller there is nothing to see in game.

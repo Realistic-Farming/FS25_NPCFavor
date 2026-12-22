@@ -177,6 +177,10 @@ function NPCFavorSystem.new(npcSystem)
     -- Active favors
     self.activeFavors = {} -- Ordinary pending / active / in_progress jobs
 
+    -- NPCFavor #149: (farm, neighbour) -> game time before which the farm may
+    -- not take another loan from that neighbour. Saved with the favors.
+    self.loanCooldowns = {}
+
     -- Player's favor history
     self.completedFavors = {}
     self.failedFavors = {}
@@ -620,10 +624,7 @@ function NPCFavorSystem:generateFavorRequest()
         selectedNPC.lastFavorTime = g_currentMission.time
         
         -- Flash notification on HUD
-        if self.npcSystem.favorHUD then
-            local msg = string.format(g_i18n:getText("npc_hud_new_favor") or "New: %s needs help!", selectedNPC.name)
-            self.npcSystem.favorHUD:flashFavor(msg, {1, 0.9, 0.3, 1})
-        end
+        self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.NEW_FAVOR, 0, selectedNPC.name)
         
         -- Log for debugging
         if self.npcSystem.settings.debugMode then
@@ -690,6 +691,14 @@ function NPCFavorSystem:canNPCRequestFavor(npc)
     return true
 end
 
+--- A favor owns its reward table; the favor type's table is shared by every favor of the type.
+function NPCFavorSystem.copyReward(reward)
+    if type(reward) ~= "table" then return reward end
+    local copy = {}
+    for k, v in pairs(reward) do copy[k] = v end
+    return copy
+end
+
 function NPCFavorSystem:createFavor(npc, favorTypeId)
     local favorType = nil
     for _, ft in ipairs(self.favorTypes) do
@@ -737,7 +746,8 @@ function NPCFavorSystem:createFavor(npc, favorTypeId)
         requirements = favorType.requirements,
         
         -- Rewards and penalties
-        reward = favorType.reward,
+        -- A copy: the playerInitiated bonus below edits it, and favorType.reward is shared.
+        reward = NPCFavorSystem.copyReward(favorType.reward),
         penalty = favorType.penalty,
         
         -- Location info (where favor needs to be done)
@@ -781,10 +791,24 @@ function NPCFavorSystem:createFavor(npc, favorTypeId)
         favor.loanAmountDeductedPresent = (type(favor.taskData.loanAmountDeducted) == "boolean")
     end
 
+    -- A loan pays interest, not the flat reward of the favor type: the offer
+    -- shows the interest the term earns.
+    if favor.type == "loan_money" and favor.reward ~= nil then
+        favor.reward.money = NPCFavorSystem.loanInterest(favor.taskData.loanAmount)
+    end
+
     return favor
 end
 
 function NPCFavorSystem:checkFavorRequirements(npc, favorType, actingFarmId)
+    -- One open loan per farm and a one-period cooldown per neighbour. Only a
+    -- request that names its farm can be judged here (offer help); an offer
+    -- made to nobody is judged again when a farm accepts it.
+    if favorType.id == "loan_money" and actingFarmId ~= nil
+        and self:loanBlockReason(actingFarmId, npc.id) ~= nil then
+        return false
+    end
+
     -- Check relationship requirement
     if favorType.requirements.minRelationship and npc.relationship < favorType.requirements.minRelationship then
         return false
@@ -945,6 +969,33 @@ function NPCFavorSystem:generateFavorSteps(favorType, npc)
     return steps
 end
 
+--- The positions that may complete this favour's steps: every player of the
+--- owning farm, where that player is standing now. The server runs this sim
+--- for everyone, and on a dedicated server it has no local player at all, so
+--- the machine's own position (npcSystem.playerPosition, which only ever
+--- reads local sources) cannot say where a joined player is. The engine's
+--- player list can, and it also holds the local player of a single player or
+--- listen host, so one rule covers every host. With no player system to ask
+--- (an offline bench) the machine's own position is used, as it always was.
+function NPCFavorSystem:getStepPositions(favor)
+    local players = NPCFarmIdentity.playersOfFarm(favor.ownerFarmId)
+    if players == nil then
+        local sys = self.npcSystem
+        if sys ~= nil and sys.playerPosition ~= nil and sys.playerPositionValid then
+            return { sys.playerPosition }
+        end
+        return {}
+    end
+    local positions = {}
+    for _, player in ipairs(players) do
+        local x, _, z = NPCFarmIdentity.playerPosition(player)
+        if x ~= nil then
+            positions[#positions + 1] = { x = x, z = z }
+        end
+    end
+    return positions
+end
+
 function NPCFavorSystem:checkFavorProgress(favor, dt)
     if not favor or not self.npcSystem then
         return
@@ -965,12 +1016,13 @@ function NPCFavorSystem:checkFavorProgress(favor, dt)
         return
     end
 
-    -- Safety check for player position
-    local playerPos = self.npcSystem.playerPosition
-    if not playerPos or not self.npcSystem.playerPositionValid then
+    -- Where the owning farm's players are. Nobody of the farm in reach of a
+    -- position means no step can complete this tick.
+    local positions = self:getStepPositions(favor)
+    if #positions == 0 then
         return
     end
-    
+
     -- Multi-step favor progress
     if favor.steps and #favor.steps > 0 then
         local completedSteps = 0
@@ -981,9 +1033,13 @@ function NPCFavorSystem:checkFavorProgress(favor, dt)
                 -- HUD arrow, which is XZ only (NPCFavorHUD:getDistanceInfo). A 3D check
                 -- also counted the Y delta, so a bad step.location.y (reload, y=0 sell
                 -- point fallback) could hold a step open at HUD 0m and stall the favor.
-                local distance = VectorHelper.distance2D(
-                    playerPos.x, playerPos.z,
-                    step.location.x or 0, step.location.z or 0)
+                local distance = math.huge
+                for _, pos in ipairs(positions) do
+                    local d = VectorHelper.distance2D(
+                        pos.x, pos.z,
+                        step.location.x or 0, step.location.z or 0)
+                    if d < distance then distance = d end
+                end
 
                 if distance < 30 then
                     if favor.type == "loan_money" and step.id == 1
@@ -998,8 +1054,23 @@ function NPCFavorSystem:checkFavorProgress(favor, dt)
                         -- or written back onto the record here.
                         local farmId = favor.ownerFarmId
                         if NPCFarmIdentity.isOrdinaryFarmId(farmId) then
+                            -- #149 D6: the balance is checked again at the handover (it was
+                            -- only checked when the offer was made). A short farm waits;
+                            -- the offer keeps its own deadline and nothing moves.
+                            local farm = NPCFarmIdentity.getLiveFarm(farmId)
+                            if farm == nil or (tonumber(farm.money) or 0) < loanAmount then
+                                if not favor.loanShortLogged then
+                                    favor.loanShortLogged = true
+                                    print(string.format("[NPC Favor] Loan handover waits: farm %s has %s, the loan is %s",
+                                        tostring(farmId), tostring(farm and farm.money), tostring(loanAmount)))
+                                end
+                                return
+                            end
                             g_currentMission:addMoney(-loanAmount, farmId, MoneyType.OTHER, true)
-                            if favor.taskData then favor.taskData.loanAmountDeducted = true end
+                            if favor.taskData then
+                                favor.taskData.loanAmountDeducted = true
+                                self:stampLoanTerms(favor)
+                            end
                         else
                             print(string.format("[NPC Favor] Loan debit skipped: favor %s has no ordinary owner farm (%s)",
                                 tostring(favor.id), tostring(farmId)))
@@ -1010,13 +1081,9 @@ function NPCFavorSystem:checkFavorProgress(favor, dt)
                     step.completed = true
                     if self.bumpRecordRevision ~= nil then self:bumpRecordRevision(favor) end
 
-                    -- Flash notification on HUD (queueNotification never existed;
-                    -- all favor notifications route through favorHUD:flashFavor)
-                    if self.npcSystem.favorHUD then
-                        local fmt = g_i18n:getText("npc_hud_step_done") or "Step %d done: %s"
-                        local msg = string.format(fmt, step.id, step.description or "")
-                        self.npcSystem.favorHUD:flashFavor(msg, {0.3, 1, 0.3, 1})
-                    end
+                    -- Pop-up for the owning farm's players (queueNotification never
+                    -- existed; every favor pop-up goes through raiseFavorFlash)
+                    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.STEP_DONE, step.id, step.description or "")
                 end
             end
 
@@ -1085,6 +1152,18 @@ function NPCFavorSystem:completeFavor(favorId)
         return false
     end
 
+    -- #149 D1: the repayment of a loan cannot be collected before its due
+    -- time. The gate sits here so the dialog, the recovery Complete and the
+    -- step loop all obey it; the refusal happens before any status change.
+    if NPCFavorSystem.loanCollectionRefused(favor) then
+        return false
+    end
+    -- A loan already settled (repaid on expiry, forgiven) pays nothing more.
+    if favor.loanOutcome ~= nil then
+        return false
+    end
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+
     -- Calculate completion time
     favor.completionTime = g_currentMission.time
     if favor.startTime then
@@ -1109,6 +1188,7 @@ function NPCFavorSystem:completeFavor(favorId)
     
     -- Apply rewards
     self:applyFavorRewards(favor)
+    if loanWasOut then self:startLoanCooldown(favor) end
     
     -- Update statistics
     self:updateStats(favor)
@@ -1119,10 +1199,7 @@ function NPCFavorSystem:completeFavor(favorId)
     end
     
     -- Flash notification on HUD
-    if self.npcSystem.favorHUD then
-        local msg = string.format(g_i18n:getText("npc_hud_completed") or "Done: %s", favor.description or favor.npcName)
-        self.npcSystem.favorHUD:flashFavor(msg, {0.3, 1, 0.3, 1})
-    end
+    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.COMPLETED, 0, favor.description or favor.npcName)
 
     return true
 end
@@ -1136,6 +1213,22 @@ function NPCFavorSystem:failFavor(favorId, reason)
     -- RSF-F148: a paused / recovery record never fails or takes a penalty.
     if self.isFavorInRecovery ~= nil and self:isFavorInRecovery(favor) then
         return false
+    end
+
+    -- #149 D4: a loan that ends after the handover is the neighbour's debt: the
+    -- principal comes back, with no interest and no penalty. A loan that ends
+    -- before the handover moved nothing and costs no trust.
+    local isLoan = NPCFavorSystem.isLoanFavor(favor)
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+    if loanWasOut then
+        -- Like completeFavor: no ordinary owner farm, no money move. The row stays as it is
+        -- (the farm lifecycle moves it to recovery) so the principal is never lost unrecorded.
+        if not NPCFarmIdentity.isOrdinaryFarmId(favor.ownerFarmId) then
+            return false
+        end
+        g_currentMission:addMoney(tonumber(favor.taskData.loanAmount) or 5000, favor.ownerFarmId, MoneyType.OTHER, true)
+        favor.repaymentCollected = true
+        favor.loanOutcome = "repaid_on_expiry"
     end
 
     -- Update status
@@ -1156,7 +1249,10 @@ function NPCFavorSystem:failFavor(favorId, reason)
     end
     
     -- Apply penalties
-    self:applyFavorPenalties(favor)
+    if not isLoan then
+        self:applyFavorPenalties(favor)
+    end
+    if loanWasOut then self:startLoanCooldown(favor) end
     
     -- Update NPC stats
     local npc = self:getNPCFromFavor(favorId)
@@ -1170,10 +1266,7 @@ function NPCFavorSystem:failFavor(favorId, reason)
     end
     
     -- Flash notification on HUD
-    if self.npcSystem.favorHUD and (self.mayFlashFavor == nil or self:mayFlashFavor(favor)) then
-        local msg = string.format(g_i18n:getText("npc_hud_failed") or "Failed: %s", favor.description or favor.npcName)
-        self.npcSystem.favorHUD:flashFavor(msg, {1, 0.3, 0.3, 1})
-    end
+    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.FAILED, 0, favor.description or favor.npcName)
     
     return true
 end
@@ -1193,6 +1286,12 @@ function NPCFavorSystem:abandonFavor(favorId)
         return false
     end
 
+    -- #149 D4: abandoning a loan after the handover forgives the debt (no
+    -- refund); abandoning it before moved nothing. Neither costs trust.
+    local isLoan = NPCFavorSystem.isLoanFavor(favor)
+    local loanWasOut = NPCFavorSystem.loanIsOut(favor)
+    if loanWasOut then favor.loanOutcome = "forgiven" end
+
     -- Update status
     favor.status = "abandoned"
     favor.abandonTime = g_currentMission.time
@@ -1209,8 +1308,10 @@ function NPCFavorSystem:abandonFavor(favorId)
         end
     end
     
+    if loanWasOut then self:startLoanCooldown(favor) end
+
     -- Apply penalties (smaller than for failure)
-    if favor.penalty then
+    if favor.penalty and not isLoan then
         local npc = self:getNPCFromFavor(favorId)
         if npc and favor.penalty.relationship then
             self.npcSystem.relationshipManager:updateRelationship(
@@ -1233,10 +1334,7 @@ function NPCFavorSystem:abandonFavor(favorId)
     end
     
     -- Flash notification on HUD
-    if self.npcSystem.favorHUD and (self.mayFlashFavor == nil or self:mayFlashFavor(favor)) then
-        local msg = string.format(g_i18n:getText("npc_hud_cancelled") or "Cancelled: %s", favor.description or favor.npcName)
-        self.npcSystem.favorHUD:flashFavor(msg, {1, 0.5, 0.3, 1})
-    end
+    self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.CANCELLED, 0, favor.description or favor.npcName)
     
     return true
 end
@@ -1292,10 +1390,21 @@ function NPCFavorSystem:applyFavorRewards(favor)
         local farmId = favor.ownerFarmId
         local payMoney = not favor.rewardPaid
 
+        -- #149 D2: a loan's money reward is the interest on the principal that
+        -- was lent, nothing when none was lent. The perfect bonus below never
+        -- applies to a loan.
+        local isLoan = NPCFavorSystem.isLoanFavor(favor)
+        if isLoan and not (favor.taskData and favor.taskData.loanAmountDeducted == true) then
+            favor.reward.money = 0
+        end
+
         -- Return the loan principal to the owning farm when a loan favor completes
         -- (the NPC pays you back). Guarded by repaymentCollected so a reconnect or a
         -- double-complete cannot collect it twice. Replaces the old inline dialog payout.
-        if not contributed and favor.type == "loan_money" and not favor.repaymentCollected then
+        -- Only a loan that was actually lent (loanAmountDeducted) is repaid; a loan
+        -- never debited has nothing to give back.
+        if not contributed and favor.type == "loan_money" and not favor.repaymentCollected
+            and favor.taskData and favor.taskData.loanAmountDeducted == true then
             local loanAmount = (favor.taskData and favor.taskData.loanAmount) or 5000
             g_currentMission:addMoney(loanAmount, farmId, MoneyType.OTHER, true)
             favor.repaymentCollected = true
@@ -1321,7 +1430,7 @@ function NPCFavorSystem:applyFavorRewards(favor)
         -- 4m: Bonus rewards for perfect completion
         -- Perfect = completed well before deadline (>50% time remaining)
         local isPerfect = false
-        if not contributed and favor.completionDuration and favor.expirationTime and favor.createdTime then
+        if not contributed and not isLoan and favor.completionDuration and favor.expirationTime and favor.createdTime then
             local totalTime = favor.expirationTime - favor.createdTime
             local timeUsed = favor.completionDuration
             if totalTime > 0 and timeUsed < totalTime * 0.5 then
@@ -1343,11 +1452,8 @@ function NPCFavorSystem:applyFavorRewards(favor)
             end
 
             -- Flash notification for perfect completion
-            if self.npcSystem.favorHUD then
-                local msg = string.format(g_i18n:getText("npc_hud_perfect") or "Perfect! %s bonus!",
-                    string.format("+%d rel, +$%d", bonusRel, bonusMoney))
-                self.npcSystem.favorHUD:flashFavor(msg, {1, 1, 0.3, 1})
-            end
+            self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.PERFECT, 0,
+                string.format("+%d rel, +$%d", bonusRel, bonusMoney))
 
             if self.npcSystem.settings.debugMode then
                 print(string.format("PERFECT favor completion bonus: +%d rel, +%d money for %s",
@@ -1498,8 +1604,12 @@ end
 --        validated by NPCInteractionEvent:run; on a client it is a claim that the
 --        server re-resolves. It must be an ordinary live farm or the accept is
 --        refused; no default farm is ever stamped (RSF-F148).
+-- @param record optional (RSF-F357 dialog path): the exact pending offer to accept. When
+--        given, only that record is accepted, so a person who holds two pending offers
+--        accepts the one the player was shown. When nil, the person's first pending
+--        offer is accepted, as before.
 -- @return the favor table if accepted, nil otherwise
-function NPCFavorSystem:acceptFavorForNPC(npcId, farmId)
+function NPCFavorSystem:acceptFavorForNPC(npcId, farmId, record)
     if self.isFavorLoadReady ~= nil and not self:isFavorLoadReady() then
         return nil
     end
@@ -1517,16 +1627,20 @@ function NPCFavorSystem:acceptFavorForNPC(npcId, farmId)
     end
     for _, favor in ipairs(self.activeFavors) do
         if favor.npcId == npcId and favor.status == "pending"
+            and (record == nil or favor == record)
             and not (NPCCompanion ~= nil and NPCCompanion.isContributed(favor)) then
+            if favor.type == "loan_money" then
+                local why = self:loanBlockReason(farmId, npcId)
+                if why ~= nil then
+                    return nil, (why == "open") and "npc_dialog_refused_loan_open" or "npc_dialog_refused_loan_cooldown"
+                end
+            end
             favor.status = "active"
             favor.startTime = TimeHelper.getGameTimeMs()
             favor.ownerFarmId = farmId
             favor.ownerFarmIdPresent = true
             if self.bumpRecordRevision ~= nil then self:bumpRecordRevision(favor) end
-            if self.npcSystem.favorHUD then
-                local msg = string.format("Favor accepted: %s", favor.description or favor.name or "")
-                self.npcSystem.favorHUD:flashFavor(msg, {0.3, 1.0, 0.3, 1})
-            end
+            self:raiseFavorFlash(favor, NPCFavorFlashEvent.KIND.ACCEPTED, 0, favor.description or favor.name or "")
             return favor
         end
     end
@@ -1612,7 +1726,10 @@ function NPCFavorSystem:generateFavorForNPC(npc, playerInitiated, actingFarmId)
             -- 15% reward bonus for player proactively offering help
             if favor.reward then
                 favor.reward.relationship = math.ceil((favor.reward.relationship or 0) * 1.15)
-                favor.reward.money        = math.ceil((favor.reward.money or 0) * 1.15)
+                -- A loan's money is interest at the decided rate; the bonus never raises it.
+                if favor.type ~= "loan_money" then
+                    favor.reward.money    = math.ceil((favor.reward.money or 0) * 1.15)
+                end
             end
         end
         table.insert(self.activeFavors, favor)

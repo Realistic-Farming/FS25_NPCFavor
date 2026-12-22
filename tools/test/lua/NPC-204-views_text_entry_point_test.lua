@@ -1,5 +1,5 @@
 -- NPC-204 views and text: the work page, the dialog, the Recovery rows and door, provider text, reconciliation.
---!load: src/utils/NPCFarmIdentity.lua, src/utils/NPCReleaseGate.lua, src/settings/NPCSettings.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCRelationshipManager.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorRecovery.lua, src/scripts/NPCCompanionContribution.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua, src/scripts/ContractorModBridge.lua, src/scripts/NPCInteractionUI.lua, src/events/NPCStateSyncEvent.lua, src/events/NPCInteractionEvent.lua, src/events/NPCFavorRecoveryEvents.lua, src/events/NPCPersonDialogEvents.lua, src/integrations/NPCStateLedgerBridge.lua, src/integrations/NPCNetworkSyncBridge.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/gui/NPCDialog.lua, src/gui/NPCListDialog.lua, src/gui/NPCAdminEditDialog.lua, src/gui/NPCFavorManagementDialog.lua, src/scripts/NPCFavorHUD.lua, src/settings/NPCFavorGUI.lua
+--!load: src/utils/NPCFarmIdentity.lua, src/settings/NPCSettings.lua, src/scripts/NPCPersonRoster.lua, src/scripts/NPCRelationshipManager.lua, src/scripts/NPCFavorSystem.lua, src/scripts/NPCFavorLoan.lua, src/scripts/NPCFavorRecovery.lua, src/scripts/NPCCompanionContribution.lua, src/events/NPCFavorFlashEvent.lua, src/scripts/NPCFavorFlash.lua, src/scripts/NPCFieldWork.lua, src/scripts/NPCAI.lua, src/scripts/ContractorModBridge.lua, src/scripts/NPCInteractionUI.lua, src/events/NPCStateSyncEvent.lua, src/events/NPCInteractionEvent.lua, src/events/NPCFavorRecoveryEvents.lua, src/events/NPCPersonDialogEvents.lua, src/integrations/NPCStateLedgerBridge.lua, src/integrations/NPCNetworkSyncBridge.lua, src/NPCSystem.lua, src/scripts/NPCPersonDialog.lua, src/gui/NPCDialog.lua, src/gui/NPCListDialog.lua, src/gui/NPCAdminEditDialog.lua, src/gui/NPCFavorManagementDialog.lua, src/scripts/NPCFavorHUD.lua, src/settings/NPCFavorGUI.lua
 --!text: translations/lang_br.xml, translations/lang_ct.xml, translations/lang_cz.xml, translations/lang_da.xml, translations/lang_de.xml, translations/lang_ea.xml, translations/lang_en.xml, translations/lang_es.xml, translations/lang_fc.xml, translations/lang_fi.xml, translations/lang_fr.xml, translations/lang_hu.xml, translations/lang_id.xml, translations/lang_it.xml, translations/lang_jp.xml, translations/lang_kr.xml, translations/lang_nl.xml, translations/lang_no.xml, translations/lang_pl.xml, translations/lang_pt.xml, translations/lang_ro.xml, translations/lang_ru.xml, translations/lang_sv.xml, translations/lang_tr.xml, translations/lang_uk.xml, translations/lang_vi.xml
 --
 -- THE ENTRY-POINT BAR for slice 4 (Implementation v1.1 sections 3.11 and 3.12).
@@ -358,8 +358,11 @@ local function water(over)
     return d
 end
 local function claim(key, x, z) return handle():claimProviderPerson(NS, key, { displayName = "Alex " .. key, home = { x = x or 500, z = z or 500 } }) end
-local function open(server) server.settings.experimentalSystems = true end
-local function lock(server) server.settings.experimentalSystems = false end
+-- The work surface is always open: no setting holds it back any more. The LOCKED branches stay in the code and
+-- nothing in production reaches them, so the bar drives them by overriding the favour system's own
+-- isCompanionSurfaceOpen on the instance; removing the override puts the class method (always true) back.
+local function open(server) server.favorSystem.isCompanionSurfaceOpen = nil end
+local function lock(server) server.favorSystem.isCompanionSurfaceOpen = function() return false end end
 local function tickFavours(server) useServer() server.favorSystem:update(16) end
 local function offer(key, farmId, target)
     return handle():requestFavorOffer(NS, "emergency_water", { personKey = key, addressedFarmId = farmId, targetKey = target or "40" })
@@ -379,7 +382,7 @@ local function rowFor(server, rec, conn)
 end
 local function moneyTotal(farmId) return MONEY[farmId] or 0 end
 -- A prepared world: the companion registered, one kind declared, the surface
--- opened by the player's own setting, and one provider person claimed.
+-- open (it always is), and one provider person claimed.
 local function companionWorld(dir)
     local server, client, A, B, C = world({ dir = dir })
     publish(server)
