@@ -5110,9 +5110,23 @@ function NPCSystem:clearNPCVehicleReferences(vehicle)
     end
 end
 
---- Console: delete the nearest vehicle (and its whole attached combo) to the
+--- Is this whole combination the mod's own? Every vehicle the mod spawns (the NPC tractor, its implement and
+-- the car) carries isNPCVehicle, set where it is spawned. A combination counts only when its root and every
+-- part carry it, so a player's implement hitched to a stranded NPC tractor makes the combination not ours.
+local function isNPCCombo(root)
+    if root == nil or root.isNPCVehicle ~= true then return false end
+    if type(root.childVehicles) == "table" then
+        for _, v in ipairs(root.childVehicles) do
+            if v.isNPCVehicle ~= true then return false end
+        end
+    end
+    return true
+end
+
+--- Console: delete the nearest NPC vehicle (and its whole attached combo) to the
 -- player. Cleanup tool for stranded NPC tractors/implements. Server/SP only.
--- Never deletes the vehicle the player is currently inside.
+-- Only vehicles the mod spawned are ever candidates: another farm's or the player's own vehicles are
+-- never deleted, however close. Never deletes the vehicle the player is currently inside.
 -- @param radiusArg  optional search radius in metres (default 30, clamped 1-200)
 function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     if g_currentMission == nil then
@@ -5147,12 +5161,12 @@ function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     end
     local controlledRoot = controlled and (controlled.rootVehicle or controlled) or nil
 
-    -- Find the nearest vehicle within radius (by root node distance)
+    -- Find the nearest NPC vehicle within radius (by root node distance)
     local nearest, nearestDist = nil, radius + 1
     for _, vehicle in ipairs(vehicleSystem.vehicles) do
         if vehicle ~= nil and vehicle.rootNode ~= nil and vehicle.rootNode ~= 0 then
             local root = vehicle.rootVehicle or vehicle
-            if root ~= controlledRoot then
+            if root ~= controlledRoot and isNPCCombo(root) then
                 local ok, vx, _, vz = pcall(getWorldTranslation, vehicle.rootNode)
                 if ok and vx then
                     local dist = math.sqrt((px - vx) ^ 2 + (pz - vz) ^ 2)
@@ -5166,7 +5180,7 @@ function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     end
 
     if nearest == nil then
-        return string.format("No vehicle found within %.0fm of you", radius)
+        return string.format("No NPC vehicle found within %.0fm of you", radius)
     end
 
     -- Collect the whole combo the nearest vehicle belongs to
