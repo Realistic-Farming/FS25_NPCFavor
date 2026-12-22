@@ -6,6 +6,23 @@ All notable changes to the FS25_NPCFavor mod are documented below, organized by 
 
 ## Unreleased
 
+## [1.3.1.0] - 2026-12-22
+
+### Added
+- **The loan favour is a real loan.** "Loan me some money" now has a 7 game day term counted from the handover, interest, a limit on what a farm can take, and a default that is forgiven and not punished.
+- **Favor Management, View:** the View button shows the favour's details on screen. It only wrote them to the log before.
+
+### Changed
+- **The relationship switches do what they say.** "Enable Relationship System" off stops every trust change and every decay, and "Relationship Decay" works as labelled (on by default, as the game always behaved).
+- **The Experimental Systems switch is gone.** The companion work surface it held back is always on. Nothing changes in play until a companion mod uses it.
+
+### Fixed
+- **Dedicated servers:** the talk key works for a client, walking to a favour's spots completes its steps and moves the arrow on, and accepting a favour no longer fails with "That offer changed" when a neighbour has two requests waiting. Favour pop-ups (new request, step done, done, failed) reach every player of the farm the favour belongs to, not only the host's screen.
+- **Saves:** a save made during a neighbour's field job no longer makes you the owner of that field after a reload, and a save made while the saved neighbours or favours could not be loaded no longer deletes the NPC Favor save file.
+- **Favours:** offering help to a neighbour no longer raises the reward of every later favour of that type; the daily interaction and gift limits reset when the game day changes, not after 24 real hours of play; a resumed favour needs its steps done to complete; a loan that was never lent is not repaid.
+- **Fields:** neighbours no longer plough, harvest or borrow a field that has a contract on it, so an offered contract is not deleted by a neighbour's work.
+- The `npcDeleteVehicle` console command only deletes vehicles NPC Favor spawned, not a player's or another farm's.
+
 ## [1.3.0.0] - 2026-10-12
 
 > **This is not a final release.** It gives everyone, testers and players, new or returning, everything we have built so far, so nobody has to wait on an old version any longer. The Realistic Farming suite is far from done: we are still building and expanding every mod, and completing it could take months, possibly a year. Expect changes and rough edges along the way, and please report anything that looks wrong.
