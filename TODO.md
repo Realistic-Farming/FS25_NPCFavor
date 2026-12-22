@@ -9,6 +9,7 @@ This TODO reflects the **honest current state** of the mod. The "Done" block bel
 
 ## Recently merged
 
+- **2026-12-12** The Enable Gifts setting is honoured: with it off the host refuses every gift and charges nothing (NPC-E6, first of the unwired settings). In-game owed: turn Enable Gifts off in the settings, offer a gift to a neighbour; the reply says it could not be given and the farm balance does not move.
 - **2026-12-12** Max Active Favors and Allow Multiple Favors are enforced on the host when a favor is accepted (NPC-E6). The default is 20 (the setting's top), so play does not change until a player lowers it. In-game owed: set Max Active Favors to 1, accept one favor, then try to accept a second from another neighbour; the host refuses with "You already have as many active favors as the settings allow."
 
 - **2026-12-12** Daily interaction and gift caps follow the game day, not 24 real hours of session runtime (NPC-T7). In-game owed: give a gift to a neighbour until refused, sleep to the next day, gift again and it is accepted; before this it stayed refused until a reload.
