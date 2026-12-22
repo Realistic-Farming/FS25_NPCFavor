@@ -5113,7 +5113,9 @@ end
 --- Is this whole combination the mod's own? Every vehicle the mod spawns (the NPC tractor, its implement and
 -- the car) carries isNPCVehicle, set where it is spawned. A combination counts only when its root and every
 -- part carry it, so a player's implement hitched to a stranded NPC tractor makes the combination not ours.
-local function isNPCCombo(root)
+-- A function on NPCSystem and not a file-level local: the offline bench harness joins every loaded file into
+-- one chunk, and Lua allows 200 locals in a chunk.
+function NPCSystem.isNPCCombo(root)
     if root == nil or root.isNPCVehicle ~= true then return false end
     if type(root.childVehicles) == "table" then
         for _, v in ipairs(root.childVehicles) do
@@ -5166,7 +5168,7 @@ function NPCSystem:consoleCommandDeleteNearestVehicle(radiusArg)
     for _, vehicle in ipairs(vehicleSystem.vehicles) do
         if vehicle ~= nil and vehicle.rootNode ~= nil and vehicle.rootNode ~= 0 then
             local root = vehicle.rootVehicle or vehicle
-            if root ~= controlledRoot and isNPCCombo(root) then
+            if root ~= controlledRoot and NPCSystem.isNPCCombo(root) then
                 local ok, vx, _, vz = pcall(getWorldTranslation, vehicle.rootNode)
                 if ok and vx then
                     local dist = math.sqrt((px - vx) ^ 2 + (pz - vz) ^ 2)

@@ -25,7 +25,7 @@ RUNNER = os.path.join(HERE, "run-tests.mjs")
 FILTERED = os.path.join(HERE, "run-tests.npc154.mjs")
 TEST_FILES_LINE = 'const testFiles = readdirSync(LUA_DIR).filter((f) => f.endsWith("_test.lua")).sort();'
 
-GATE = "            if root ~= controlledRoot and isNPCCombo(root) then"
+GATE = "            if root ~= controlledRoot and NPCSystem.isNPCCombo(root) then"
 ROOT_TAG = "    if root == nil or root.isNPCVehicle ~= true then return false end"
 CHILD_TAG = "            if v.isNPCVehicle ~= true then return false end"
 MESSAGE = 'return string.format("No NPC vehicle found within %.0fm of you", radius)'
@@ -50,7 +50,7 @@ M = [
  ("M6", "the default radius is 200 instead of 30",
   [(SYS, DEFAULT, "local radius = tonumber(radiusArg) or 200")]),
  ("M7", "the vehicle the player sits in can be deleted",
-  [(SYS, GATE, "            if isNPCCombo(root) then")]),
+  [(SYS, GATE, "            if NPCSystem.isNPCCombo(root) then")]),
  ("M8", "a client can run the command",
   [(SYS, SERVER, '    if false then\n        return "npcDeleteVehicle only works on the host / single player"')]),
  ("M9", "the last vehicle in range is taken, not the nearest",

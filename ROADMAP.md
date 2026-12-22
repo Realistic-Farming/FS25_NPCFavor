@@ -253,3 +253,10 @@ Every item here should make NPCs feel **noticed**, **persistent**, and **sociall
 - [x] No confirmation argument was added: with only the mod's own vehicles in reach, a mistyped radius can no longer cost the player a vehicle.
 - [x] Tests: `NPC-154-delete_vehicle_npc_only_test.lua` (17 rows, from the console's own door on a booted server; 11 fail with the `development` source); mutation battery `tools/test/mutate_npc_154_delete_vehicle_npc_only.py`, 10 of 10 killed. The command and its helper are called by no other bench; the neighbouring `NPC-155` and `NPC-204` host core benches pass (183 rows with the new bar); the whole suite was not rerun.
 - [~] Not proved: in game, with real vehicle objects. The bar uses plain tables shaped like the engine's (the root listed among `childVehicles`, `rootVehicle`, `delete`).
+
+## 2026-12-22: the NPC-204 save and load bench loads again (follow-up to #154)
+
+- [x] #154 added a file-level `local function isNPCCombo` to `src/NPCSystem.lua`. The offline bench harness joins every file a bench declares into one chunk, and Lua allows 200 locals in a chunk, so `NPC-204-save_load_entry_point_test.lua`, which was at the limit, stopped loading on `development` ("too many local variables (limit is 200)"). The game was never affected: each mod file is its own chunk there, and `NPCSystem.lua` has only 12 file-level locals.
+- [x] The helper is now `NPCSystem.isNPCCombo`, a function on the class, with the same body and the same one caller. No behaviour change. The battery `mutate_npc_154_delete_vehicle_npc_only.py` follows the new name.
+- [x] Checked: every bench that loads `NPCSystem.lua` (19 files, 1999 rows) passes, and the #154 battery is still 10 of 10. #161 was checked against two neighbouring benches only, which is how this was missed.
+- [~] The harness could give each declared file its own block, as Soil's runner now does; left as it is, because that changes how every bench loads.
