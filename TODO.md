@@ -232,3 +232,10 @@ This list is expected to evolve as FS25 modding constraints and design ideas cha
 - [x] `src/NPCSystem.lua`: `isNPCCombo` is `NPCSystem.isNPCCombo`, not a file-level local (the bench harness chunk was over Lua's 200 locals). `tools/test/mutate_npc_154_delete_vehicle_npc_only.py` follows the new name.
 - [x] The 19 benches that load `NPCSystem.lua` pass (1999 rows).
 - [ ] Optional: scope each declared file in the harness, as Soil's runner does. Not part of this change.
+
+## 2026-12-22: the release gate is removed, the companion work surface is always open (NPC-204)
+
+- [x] `src/utils/NPCReleaseGate.lua` deleted, its line in `main.lua` removed, `experimentalSystems` removed from `src/settings/NPCSettings.lua`; `NPCFavorSystem:isCompanionSurfaceOpen` answers true. An old settings file's stored toggle is read and ignored.
+- [x] Benches and battery: the `NPC-204` benches, `tools/test/mutate_npc_release_gate_removed.py` (5 of 5); `mutate_npc204.py` lost its gate mutant.
+- [~] In game not tested (no companion mod calls the API yet).
+- [ ] The LOCKED branches in `NPCCompanionContribution.lua` are unreachable; removing them changes the refusal reasons a companion can read. Not part of this change.
