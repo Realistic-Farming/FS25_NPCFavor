@@ -447,6 +447,7 @@
 		<text name="npc_dialog_refused_person" text="Esse vizinho não está aqui para conversar."/>
 		<text name="npc_dialog_refused_far" text="Estás demasiado longe para fazer isso."/>
 		<text name="npc_dialog_refused_farm" text="Tens de estar numa quinta para fazer isso."/>
+		<text name="npc_dialog_refused_limit" text="You already have as many active favors as the settings allow."/>
 		<text name="npc_dialog_refused_stale" text="Essa oferta mudou. Deixa-me ver de novo."/>
 		<text name="npc_dialog_refused_loan_open" text="You already have a loan out. Settle it first."/>
 		<text name="npc_dialog_refused_loan_cooldown" text="You borrowed from me not long ago. Ask again later."/>
