@@ -1,7 +1,7 @@
 # Repository Traffic Dashboard
 
-**Last updated:** 2026-12-22T12:12:05Z
-**Days tracked:** 202 | **Download snapshots:** 999 (hourly)
+**Last updated:** 2026-12-23T18:16:24Z
+**Days tracked:** 203 | **Download snapshots:** 1004 (hourly)
 
 ---
 
@@ -11,10 +11,10 @@
 
 | Metric | 14-Day Total | Unique |
 |--------|-------------|--------|
-| Page Views | 313 | 147 |
-| Git Clones | 337 | 155 |
+| Page Views | 351 | 154 |
+| Git Clones | 427 | 189 |
 
-> **Engagement:** 2.1 pages per visitor (14-day avg)
+> **Engagement:** 2.2 pages per visitor (14-day avg)
 
 ---
 
@@ -30,9 +30,9 @@
 
 ![Conversion](charts/conversion.png)
 
-> **14-day conversion:** 1497 of 147 visitors cloned or downloaded (**1018.3%**)
+> **14-day conversion:** 1544 of 154 visitors cloned or downloaded (**1002.5%**)
 >
-> Unique cloners: 155 | Release downloads: 1342
+> Unique cloners: 189 | Release downloads: 1355
 
 ---
 
@@ -42,9 +42,9 @@
 
 | Channel | Count |
 |---------|-------|
-| Zip Downloads | 1342 |
-| Git Clones (14-day) | 337 |
-| **Total Acquisitions** | **1679** |
+| Zip Downloads | 1355 |
+| Git Clones (14-day) | 427 |
+| **Total Acquisitions** | **1782** |
 
 ---
 
@@ -54,11 +54,11 @@
 
 | Source | Views | Unique |
 |--------|-------|--------|
-| github.com | 110 | 35 |
-| Google | 53 | 44 |
-| chatgpt.com | 15 | 8 |
-| Bing | 5 | 5 |
-| kingmods.net | 4 | 2 |
+| github.com | 118 | 35 |
+| Google | 54 | 45 |
+| kingmods.net | 16 | 12 |
+| chatgpt.com | 10 | 5 |
+| Bing | 4 | 4 |
 | realisticfarming.com | 2 | 2 |
 | Yahoo | 1 | 1 |
 | search.brave.com | 1 | 1 |
@@ -82,16 +82,16 @@
 
 | Page | Views | Unique |
 |------|-------|--------|
-| `/Realistic-Farming/FS25_NPCFavor` | 218 | 117 |
-| `/Realistic-Farming/FS25_NPCFavor/releases` | 20 | 19 |
+| `/Realistic-Farming/FS25_NPCFavor` | 235 | 122 |
+| `/Realistic-Farming/FS25_NPCFavor/releases` | 22 | 20 |
 | `/Realistic-Farming/FS25_NPCFavor/releases/tag/v1.3.0.0` | 17 | 15 |
-| `/Realistic-Farming/FS25_NPCFavor/issues` | 7 | 6 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/README.md` | 7 | 5 |
+| `/Realistic-Farming/FS25_NPCFavor/releases/tag/v1.3.1.0` | 8 | 7 |
+| `/Realistic-Farming/FS25_NPCFavor/wiki` | 7 | 7 |
+| `/Realistic-Farming/FS25_NPCFavor/issues` | 6 | 5 |
+| `/Realistic-Farming/FS25_NPCFavor/blob/main/README.md` | 6 | 4 |
 | `/Realistic-Farming/FS25_NPCFavor/tree/main` | 5 | 4 |
 | `/Realistic-Farming/FS25_NPCFavor/actions` | 3 | 3 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/docs/README.md` | 3 | 3 |
 | `/Realistic-Farming/FS25_NPCFavor/tree/main/.github` | 3 | 3 |
-| `/Realistic-Farming/FS25_NPCFavor/blob/main/docs/ai-system.md` | 2 | 2 |
 
 ---
 
